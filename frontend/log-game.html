@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Ranking Catan - Log Game</title>
+</head>
+<body>
+<h1>Ranking Catan</h1>
+<nav>
+  <a href="index.html">Leaderboard</a> |
+  <a href="players.html">Players</a> |
+  <a href="log-game.html">Log Game</a>
+</nav>
+
+<h2>Log Game</h2>
+<form id="log-game-form">
+  <label>Board Difficulty (1-5): <input type="number" id="boardDifficulty" min="1" max="5" required></label><br>
+  <label>Points to Win: <input type="number" id="ptw" min="1" required></label><br>
+  <label>Description: <input type="text" id="description"></label><br>
+
+  <h3>Results</h3>
+  <table id="results-table" border="1" cellpadding="4">
+    <thead>
+      <tr>
+        <th>Player</th>
+        <th>Final VP</th>
+        <th>Largest Army</th>
+        <th>Longest Road</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="results-body"></tbody>
+  </table>
+  <button type="button" id="add-row-btn">Add Player Row</button>
+  <br><br>
+  <button type="submit">Submit Game</button>
+</form>
+<p id="log-game-message"></p>
+
+<script>
+let allPlayers = [];
+
+async function loadPlayers() {
+  const res = await fetch('/api/players');
+  allPlayers = await res.json();
+}
+
+function playerOptions() {
+  return allPlayers.map((p) => `<option value="${p.id}">${p.username}</option>`).join('');
+}
+
+function addRow() {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><select class="player-select">${playerOptions()}</select></td>
+    <td><input type="number" class="final-vp" min="0" required></td>
+    <td><input type="checkbox" class="largest-army"></td>
+    <td><input type="checkbox" class="longest-road"></td>
+    <td><button type="button" class="remove-row-btn">Remove</button></td>
+  `;
+  tr.querySelector('.remove-row-btn').addEventListener('click', () => tr.remove());
+  document.getElementById('results-body').appendChild(tr);
+}
+
+document.getElementById('add-row-btn').addEventListener('click', addRow);
+
+document.getElementById('log-game-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const messageEl = document.getElementById('log-game-message');
+
+  const boardDifficulty = Number(document.getElementById('boardDifficulty').value);
+  const ptw = Number(document.getElementById('ptw').value);
+  const description = document.getElementById('description').value.trim();
+
+  const rows = [...document.querySelectorAll('#results-body tr')];
+  if (rows.length < 2) {
+    messageEl.textContent = 'At least 2 player results are required';
+    return;
+  }
+
+  const results = rows.map((row) => ({
+    playerId: Number(row.querySelector('.player-select').value),
+    finalVp: Number(row.querySelector('.final-vp').value),
+    largestArmy: row.querySelector('.largest-army').checked,
+    longestRoad: row.querySelector('.longest-road').checked,
+  }));
+
+  const res = await fetch('/api/games', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ boardDifficulty, ptw, description, results }),
+  });
+  const data = await res.json();
+
+  if (!res.ok) {
+    messageEl.textContent = data.error;
+    return;
+  }
+
+  messageEl.textContent = `Game ${data.gameId} logged. Ratings updated.`;
+  e.target.reset();
+  document.getElementById('results-body').innerHTML = '';
+});
+
+loadPlayers().then(() => {
+  addRow();
+  addRow();
+});
+</script>
+</body>
+</html>

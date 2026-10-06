@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Ranking Catan - Leaderboard</title>
+</head>
+<body>
+<h1>Ranking Catan</h1>
+<nav>
+  <a href="index.html">Leaderboard</a> |
+  <a href="players.html">Players</a> |
+  <a href="log-game.html">Log Game</a>
+</nav>
+
+<h2>Leaderboard</h2>
+<table border="1" cellpadding="4">
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Username</th>
+      <th>Rating</th>
+      <th>RD</th>
+      <th>Games</th>
+      <th>Wins</th>
+      <th>Win Rate</th>
+      <th>Avg VP</th>
+      <th>Largest Army Wins</th>
+      <th>Longest Road Wins</th>
+    </tr>
+  </thead>
+  <tbody id="leaderboard-body"></tbody>
+</table>
+
+<script>
+async function loadLeaderboard() {
+  const res = await fetch('/api/leaderboard');
+  const rows = await res.json();
+  const body = document.getElementById('leaderboard-body');
+  body.innerHTML = '';
+  rows.forEach((row, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${i + 1}</td>
+      <td>${row.username}</td>
+      <td>${row.rating.toFixed(1)}</td>
+      <td>${row.rating_deviation.toFixed(1)}</td>
+      <td>${row.games_played}</td>
+      <td>${row.wins}</td>
+      <td>${(row.winRate * 100).toFixed(0)}%</td>
+      <td>${row.averageVp.toFixed(1)}</td>
+      <td>${row.largest_army_wins}</td>
+      <td>${row.longest_road_wins}</td>
+    `;
+    body.appendChild(tr);
+  });
+}
+
+loadLeaderboard();
+</script>
+</body>
+</html>

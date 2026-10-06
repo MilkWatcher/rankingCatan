@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Ranking Catan - Players</title>
+</head>
+<body>
+<h1>Ranking Catan</h1>
+<nav>
+  <a href="index.html">Leaderboard</a> |
+  <a href="players.html">Players</a> |
+  <a href="log-game.html">Log Game</a>
+</nav>
+
+<h2>Add Player</h2>
+<form id="add-player-form">
+  <label>Username: <input type="text" id="username" required></label>
+  <label>Pronouns: <input type="text" id="pronouns"></label>
+  <label>Color: <input type="text" id="colorName"></label>
+  <button type="submit">Add Player</button>
+</form>
+<p id="add-player-message"></p>
+
+<h2>Players</h2>
+<table border="1" cellpadding="4">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Username</th>
+      <th>Pronouns</th>
+      <th>Color</th>
+    </tr>
+  </thead>
+  <tbody id="players-body"></tbody>
+</table>
+
+<script>
+async function loadPlayers() {
+  const res = await fetch('/api/players');
+  const players = await res.json();
+  const body = document.getElementById('players-body');
+  body.innerHTML = '';
+  players.forEach((p) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${p.id}</td>
+      <td>${p.username}</td>
+      <td>${p.pronouns || ''}</td>
+      <td>${p.color_name || ''}</td>
+    `;
+    body.appendChild(tr);
+  });
+}
+
+document.getElementById('add-player-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const username = document.getElementById('username').value.trim();
+  const pronouns = document.getElementById('pronouns').value.trim();
+  const colorName = document.getElementById('colorName').value.trim();
+  const messageEl = document.getElementById('add-player-message');
+
+  const res = await fetch('/api/players', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, pronouns, colorName }),
+  });
+  const data = await res.json();
+
+  if (!res.ok) {
+    messageEl.textContent = data.error;
+    return;
+  }
+
+  messageEl.textContent = `Added ${data.username} (id ${data.playerId})`;
+  e.target.reset();
+  loadPlayers();
+});
+
+loadPlayers();
+</script>
+</body>
+</html>
