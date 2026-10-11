@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- Drawn pointing along +x from the graphite tip, then rotated so the tip is the hotspot (2, 30) -->
+  <g transform="translate(2 30) rotate(-45)" stroke-linejoin="round">
+    <polygon points="9,-3.6 30,-3.6 30,3.6 9,3.6" fill="#e6b532"/>
+    <polygon points="9,-3.6 30,-3.6 30,-1.3 9,-1.3" fill="#f3cf5c"/>
+    <polygon points="9,1.3 30,1.3 30,3.6 9,3.6" fill="#c4921f"/>
+    <polygon points="0,0 9,-3.6 9,3.6" fill="#ecd2a6"/>
+    <polygon points="0,0 3.3,-1.35 3.3,1.35" fill="#2c2a33"/>
+    <rect x="30" y="-3.6" width="3.4" height="7.2" fill="#a9adb3"/>
+    <line x1="31.7" y1="-3.6" x2="31.7" y2="3.6" stroke="#7d8187" stroke-width="0.6"/>
+    <path d="M33.4,-3.6 H36 a1.6,1.6 0 0 1 1.6,1.6 V2 a1.6,1.6 0 0 1 -1.6,1.6 H33.4 Z" fill="#d98a8a"/>
+    <path d="M0,0 L9,-3.6 H36 a1.6,1.6 0 0 1 1.6,1.6 V2 a1.6,1.6 0 0 1 -1.6,1.6 H9 Z" fill="none" stroke="#1b100a" stroke-width="1"/>
+  </g>
+</svg>

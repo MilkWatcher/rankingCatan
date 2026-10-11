@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation · Ranking Catan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Nanum+Pen+Script&family=Reenie+Beanie&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="sound.js" defer></script>
+<script src="common.js" defer></script>
+<!-- Mozilla pdf.js renders the design document's pages; the PDF itself stays the source of truth -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to the document</a>
+
+<header id="site-header" class="site-header" data-active="docs"></header>
+
+<main id="main" class="page-shell">
+  <div class="docs-bar">
+    <div>
+      <h1 class="table-heading docs-title">Software Design Document</h1>
+      <p class="docs-meta" id="docs-meta" role="status">Opening the document&hellip;</p>
+    </div>
+    <a class="tag-button" href="/docs/design-document.pdf" download="Ranking Catan - Software Design Document.pdf">Download PDF</a>
+  </div>
+
+  <ol class="doc-pages" id="doc-pages" aria-label="Document pages"></ol>
+</main>
+
+<script>
+const PDF_URL = '/docs/design-document.pdf';
+const PDF_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const pages = []; // { li, page, viewport, rendered }
+
+// Pages are rendered once at a fixed resolution and scaled with CSS; the text layer is built at
+// the page's natural size and scaled to match, so resizing the window never re-renders.
+function fitTextLayers() {
+  for (const p of pages) {
+    if (!p.textLayer) continue;
+    const scale = p.li.querySelector('.doc-page__sheet').clientWidth / p.viewport.width;
+    p.textLayer.style.transform = `scale(${scale})`;
+  }
+}
+
+async function renderPage(p) {
+  if (p.rendered) return;
+  p.rendered = true;
+  const sheet = p.li.querySelector('.doc-page__sheet');
+
+  const pixelWidth = Math.min(1700, Math.ceil(sheet.clientWidth * Math.min(window.devicePixelRatio || 1, 2)));
+  const renderViewport = p.page.getViewport({ scale: pixelWidth / p.viewport.width });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.floor(renderViewport.width);
+  canvas.height = Math.floor(renderViewport.height);
+  canvas.setAttribute('aria-hidden', 'true');
+  await p.page.render({ canvasContext: canvas.getContext('2d'), viewport: renderViewport }).promise;
+  sheet.prepend(canvas);
+  sheet.classList.add('is-rendered');
+
+  // Selectable, searchable, screen-reader-readable text over the image of the page
+  const textLayer = document.createElement('div');
+  textLayer.className = 'textLayer';
+  textLayer.style.width = `${p.viewport.width}px`;
+  textLayer.style.height = `${p.viewport.height}px`;
+  textLayer.style.setProperty('--scale-factor', '1');
+  sheet.append(textLayer);
+  await pdfjsLib.renderTextLayer({
+    textContentSource: p.page.streamTextContent(),
+    container: textLayer,
+    viewport: p.viewport,
+  }).promise;
+  p.textLayer = textLayer;
+  fitTextLayers();
+}
+
+async function openDocument() {
+  const meta = document.getElementById('docs-meta');
+  if (!window.pdfjsLib) {
+    meta.innerHTML = `The page viewer couldn&rsquo;t load. <a href="${PDF_URL}">Open the PDF instead</a>.`;
+    return;
+  }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER;
+
+  let pdf;
+  try {
+    pdf = await pdfjsLib.getDocument(PDF_URL).promise;
+  } catch (err) {
+    meta.textContent = err.name === 'MissingPDFException'
+      ? 'The design document is missing from the project folder.'
+      : "Couldn't open the design document.";
+    return;
+  }
+
+  meta.textContent = `Version 1.5 · ${pdf.numPages} pages`;
+
+  const list = document.getElementById('doc-pages');
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const page = await pdf.getPage(n);
+    const viewport = page.getViewport({ scale: 1 });
+    const li = document.createElement('li');
+    li.className = 'doc-page';
+    li.style.setProperty('--i', Math.min(n - 1, 4));
+    li.innerHTML = `
+      <div class="doc-page__sheet" style="aspect-ratio: ${viewport.width} / ${viewport.height}" role="document" aria-label="Page ${n} of ${pdf.numPages}"></div>
+      <p class="doc-page__number" aria-hidden="true">${n} / ${pdf.numPages}</p>`;
+    list.append(li);
+    pages.push({ li, page, viewport, rendered: false });
+  }
+
+  // Render pages as they approach the viewport
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const p = pages.find((x) => x.li === entry.target);
+      observer.unobserve(entry.target);
+      renderPage(p);
+    }
+  }, { rootMargin: '800px 0px' });
+  pages.forEach((p) => observer.observe(p.li));
+}
+
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(fitTextLayers, 100);
+});
+
+document.addEventListener('DOMContentLoaded', openDocument);
+</script>
+</body>
+</html>

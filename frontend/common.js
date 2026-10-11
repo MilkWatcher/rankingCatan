@@ -205,6 +205,7 @@ const NAV_LINKS = [
   ['standings', 'index.html', 'Standings'],
   ['players', 'players.html', 'Players'],
   ['log', 'log-game.html', 'Log a game'],
+  ['docs', 'docs.html', 'Documentation'],
 ];
 
 const SPEAKER_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
@@ -294,12 +295,12 @@ const TERRAIN = {
   sea: '#2b74ad',
 };
 
-// Board fragments as [column offset, row offset, terrain, number token]; anchored on even columns
+// Board fragments as [column offset, row offset, terrain]; anchored on even columns
 const FRAGMENTS = [
-  { corner: 'top-left', row: 3, tiles: [[-1, 0, 'sea'], [0, 0, 'forest'], [1, 0, 'pasture'], [-1, 1, 'sea'], [0, 1, 'fields', 6], [1, 1, 'hills'], [0, 2, 'mountains'], [1, 2, 'sea']] },
-  { corner: 'top-right', row: 2, tiles: [[0, 0, 'pasture'], [1, 0, 'fields'], [2, 0, 'sea'], [-1, 1, 'forest'], [0, 1, 'mountains', 8], [1, 1, 'sea'], [0, 2, 'desert']] },
-  { corner: 'bottom-left', row: -3, tiles: [[-1, 0, 'sea'], [0, 0, 'hills'], [1, -1, 'sea'], [1, 0, 'pasture', 5], [0, 1, 'forest'], [2, 0, 'fields']] },
-  { corner: 'bottom-right', row: -3, tiles: [[-1, 0, 'fields'], [0, -1, 'pasture'], [0, 0, 'forest'], [1, -1, 'hills', 9], [1, 0, 'mountains'], [0, 1, 'sea'], [2, 0, 'sea']] },
+  { corner: 'top-left', row: 3, tiles: [[-1, 0, 'sea'], [0, 0, 'forest'], [1, 0, 'pasture'], [-1, 1, 'sea'], [0, 1, 'fields'], [1, 1, 'hills'], [0, 2, 'mountains'], [1, 2, 'sea']] },
+  { corner: 'top-right', row: 2, tiles: [[0, 0, 'pasture'], [1, 0, 'fields'], [2, 0, 'sea'], [-1, 1, 'forest'], [0, 1, 'mountains'], [1, 1, 'sea'], [0, 2, 'desert']] },
+  { corner: 'bottom-left', row: -3, tiles: [[-1, 0, 'sea'], [0, 0, 'hills'], [1, -1, 'sea'], [1, 0, 'pasture'], [0, 1, 'forest'], [2, 0, 'fields']] },
+  { corner: 'bottom-right', row: -3, tiles: [[-1, 0, 'fields'], [0, -1, 'pasture'], [0, 0, 'forest'], [1, -1, 'hills'], [1, 0, 'mountains'], [0, 1, 'sea'], [2, 0, 'sea']] },
 ];
 
 function hexPoints(cx, cy, r) {
@@ -309,19 +310,6 @@ function hexPoints(cx, cy, r) {
     pts.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`);
   }
   return pts.join(' ');
-}
-
-// Cream number disc with probability pips; 6 and 8 in red, as on the real board
-function numberToken(cx, cy, n) {
-  const pips = 6 - Math.abs(7 - n);
-  const hot = n === 6 || n === 8;
-  const ink = hot ? '#b3261e' : '#2c2a33';
-  let dots = '';
-  for (let i = 0; i < pips; i++) {
-    dots += `<circle cx="${(cx + (i - (pips - 1) / 2) * 3.4).toFixed(1)}" cy="${(cy + 8).toFixed(1)}" r="1.1" fill="${ink}"/>`;
-  }
-  return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="14" fill="#f3ead2" stroke="rgba(0,0,0,0.28)"/>`
-    + `<text x="${cx.toFixed(1)}" y="${(cy + 4).toFixed(1)}" text-anchor="middle" font-family="IM Fell English, Georgia, serif" font-size="15"${hot ? ' font-weight="700"' : ''} fill="${ink}">${n}</text>${dots}`;
 }
 
 function paintTable() {
@@ -337,11 +325,25 @@ function paintTable() {
   const h = window.innerHeight;
   const cols = Math.floor(w / HEX_DX);
   const rows = Math.floor(h / HEX_DY);
-  const rightAnchor = 2 * Math.floor((cols - 1) / 2);
   // Keep the top fragments clear of the header, which wraps taller on narrow screens
   const headerBottom = document.getElementById('site-header')?.getBoundingClientRect().bottom || 0;
   // A tile reaches half a row above its centre
   const firstClearRow = Math.ceil(headerBottom / HEX_DY + 0.5);
+  // Tiles only sit in the side margins, never behind content (so on phones there are none)
+  const shell = document.querySelector('.page-shell');
+  let contentLeft = 0;
+  let contentRight = w;
+  if (shell) {
+    const box = shell.getBoundingClientRect();
+    const style = getComputedStyle(shell);
+    contentLeft = box.left + parseFloat(style.paddingLeft) - 8;
+    contentRight = box.right - parseFloat(style.paddingRight) + 8;
+  }
+  const behindContent = (cx) => cx + HEX_R > contentLeft && cx - HEX_R < contentRight;
+  // Right-hand fragments hug the screen edge, but never start inside the content column
+  const edgeAnchor = 2 * Math.floor((cols - 1) / 2);
+  const marginAnchor = 2 * Math.ceil(((contentRight + HEX_R) / HEX_DX + 1) / 2);
+  const rightAnchor = Math.max(edgeAnchor, marginAnchor);
 
   let shapes = '';
   for (const fragment of FRAGMENTS) {
@@ -349,12 +351,12 @@ function paintTable() {
     const r0 = fragment.corner.startsWith('top')
       ? Math.max(fragment.row, firstClearRow)
       : rows + fragment.row;
-    for (const [dq, dr, terrain, token] of fragment.tiles) {
+    for (const [dq, dr, terrain] of fragment.tiles) {
       const q = q0 + dq;
       const cx = q * HEX_DX;
+      if (behindContent(cx)) continue;
       const cy = (r0 + dr) * HEX_DY + (Math.abs(q) % 2 ? HEX_DY / 2 : 0);
       shapes += `<polygon points="${hexPoints(cx, cy, HEX_R - 2.5)}" fill="${TERRAIN[terrain]}"/>`;
-      if (token) shapes += numberToken(cx, cy, token);
     }
   }
 

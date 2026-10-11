@@ -37,6 +37,25 @@
 
   --rule: 2.25rem;
   --hex-tile: 984px 923.18px;
+
+  /* Pencil cursor, hotspot on the graphite tip; PNG for browsers without SVG cursors */
+  --cursor: url("assets/pencil-cursor.svg") 2 30, url("assets/pencil-cursor.png") 2 30, auto;
+  --cursor-click: url("assets/pencil-cursor.svg") 2 30, url("assets/pencil-cursor.png") 2 30, pointer;
+}
+
+html {
+  cursor: var(--cursor);
+}
+
+a,
+summary {
+  cursor: var(--cursor-click);
+}
+
+/* Writing in a field is still the pencil, not an I-beam */
+input,
+textarea {
+  cursor: var(--cursor);
 }
 
 *,
@@ -210,7 +229,7 @@ a {
   letter-spacing: 0.04em;
   color: var(--cream-dim);
   text-decoration: none;
-  cursor: pointer;
+  cursor: var(--cursor-click);
 }
 
 .account__action:hover {
@@ -227,7 +246,7 @@ a {
   border-radius: 50%;
   background: none;
   color: var(--cream-dim);
-  cursor: pointer;
+  cursor: var(--cursor-click);
 }
 
 .sound-toggle:hover {
@@ -759,7 +778,7 @@ a.ruled {
   border: 0;
   border-radius: 2px;
   padding: 5px 14px 6px;
-  cursor: pointer;
+  cursor: var(--cursor-click);
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25), 0 4px 8px -2px rgba(0, 0, 0, 0.4);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
@@ -805,7 +824,7 @@ a.ruled {
   width: 100%;
   min-width: 0;
   height: var(--rule);
-  padding: 0 0.25rem;
+  padding: 0 0.35rem;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -818,29 +837,47 @@ a.ruled {
   color: rgba(87, 83, 94, 0.5);
 }
 
+/* A fill-in field: a pale box resting on a darker printed line, so it reads as "write here".
+   --line-y is where the paper's rule falls inside the (shifted) input box. */
+.pencil-input.ruled {
+  --line-y: calc(var(--rule) / 2 + 0.4em);
+  --field-ink: rgba(87, 83, 94, 0.7);
+  --field-fill: rgba(255, 255, 255, 0.62);
+  --field-lines:
+    linear-gradient(transparent calc(var(--line-y) - 2px), var(--field-ink) calc(var(--line-y) - 2px) var(--line-y), transparent var(--line-y)),
+    linear-gradient(transparent 18%, var(--field-fill) 18% var(--line-y), transparent var(--line-y));
+  background: var(--field-lines);
+  transition: background-color 0.15s ease;
+}
+
+.pencil-input.ruled:hover {
+  --field-ink: var(--graphite-soft);
+}
+
 .pencil-input:focus,
 .pencil-input:focus-visible {
   outline: none;
-  background-image: linear-gradient(transparent 30%, var(--highlighter) 30% 86%, transparent 86%);
 }
 
-.pencil-input[aria-invalid="true"] {
+.pencil-input.ruled:focus {
+  --field-ink: var(--graphite);
+  --field-fill: var(--highlighter);
+}
+
+.pencil-input.ruled[aria-invalid="true"] {
+  --field-ink: var(--ink-red);
+  --field-fill: rgba(169, 53, 38, 0.08);
   color: var(--ink-red);
-  background-image: linear-gradient(transparent 84%, var(--ink-red) 84% calc(84% + 2px), transparent 0);
 }
 
 select.pencil-input {
   -webkit-appearance: none;
   appearance: none;
-  padding-right: 1.5rem;
-  cursor: pointer;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 L6 6.5 L11 1.2' fill='none' stroke='%2357535e' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 0.3rem top 58% / 0.7rem;
-}
-
-select.pencil-input:focus {
+  padding-right: 1.6rem;
+  cursor: var(--cursor-click);
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 L6 6.5 L11 1.2' fill='none' stroke='%2357535e' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 0.3rem top 58% / 0.7rem,
-    linear-gradient(transparent 30%, var(--highlighter) 30% 86%, transparent 86%);
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 L6 6.5 L11 1.2' fill='none' stroke='%2357535e' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 0.45rem top calc(var(--line-y) - 0.3em - 0.25rem) / 0.75rem,
+    var(--field-lines);
 }
 
 select.pencil-input option {
@@ -896,7 +933,7 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
   display: grid;
   place-items: center;
   height: var(--rule);
-  cursor: pointer;
+  cursor: var(--cursor-click);
 }
 
 .swatch input {
@@ -906,7 +943,7 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
   width: 100%;
   height: 100%;
   margin: 0;
-  cursor: pointer;
+  cursor: var(--cursor-click);
 }
 
 .swatch span {
@@ -1010,7 +1047,7 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
   border-radius: 3px;
   padding: 0.5rem 1.1rem 0.55rem;
   box-shadow: inset 0 0 0 1px rgba(169, 53, 38, 0.18);
-  cursor: pointer;
+  cursor: var(--cursor-click);
   transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 
@@ -1039,7 +1076,7 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
-  cursor: pointer;
+  cursor: var(--cursor-click);
 }
 
 .pencil-button:hover {
@@ -1119,7 +1156,7 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
   font-size: 1.3rem;
   text-align: center;
   color: var(--graphite);
-  cursor: pointer;
+  cursor: var(--cursor-click);
 }
 
 .circle-choice input {
@@ -1127,7 +1164,7 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
   inset: 0;
   opacity: 0;
   margin: 0;
-  cursor: pointer;
+  cursor: var(--cursor-click);
 }
 
 .circle-choice .digit {
@@ -1224,13 +1261,23 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
   padding: 0;
   line-height: normal;
   text-align: center;
-  border: 1.5px solid rgba(87, 83, 94, 0.55);
+  border: 1.5px solid rgba(87, 83, 94, 0.75);
   border-radius: 2px;
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.results .final-vp:hover {
+  border-color: var(--graphite-soft);
 }
 
 .results .final-vp:focus {
-  background-image: none;
-  background-color: var(--highlighter);
+  border-color: var(--graphite);
+  background: var(--highlighter);
+}
+
+.results .final-vp[aria-invalid="true"] {
+  border-color: var(--ink-red);
+  background: rgba(169, 53, 38, 0.08);
 }
 
 /* Printed tick-box resting on the rule, pencil check */
@@ -1241,7 +1288,7 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
   height: 1.15rem;
   margin-top: calc(var(--rule) - 1.15rem - 5px);
   vertical-align: top;
-  cursor: pointer;
+  cursor: var(--cursor-click);
 }
 
 .tick input {
@@ -1251,7 +1298,7 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
   height: calc(100% + 12px);
   opacity: 0;
   margin: 0;
-  cursor: pointer;
+  cursor: var(--cursor-click);
 }
 
 .tick span {
@@ -1304,7 +1351,7 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
   font-family: var(--font-pencil);
   font-size: 2rem;
   color: var(--graphite-soft);
-  cursor: pointer;
+  cursor: var(--cursor-click);
 }
 
 .remove-row:hover {
@@ -1362,7 +1409,7 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
   font-family: var(--font-pencil);
   font-size: 2.5rem;
   color: var(--graphite-faint);
-  cursor: pointer;
+  cursor: var(--cursor-click);
 }
 
 .tab[aria-selected="true"] {
@@ -1589,6 +1636,103 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
   border-radius: 2px;
   font-style: italic;
   color: var(--graphite-soft);
+}
+
+/* ---------- Documentation: the design document's pages laid on the table ---------- */
+
+.docs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  max-width: 860px;
+  margin: 28px auto 24px;
+}
+
+.docs-title {
+  margin: 0;
+}
+
+.docs-meta {
+  margin: 4px 0 0;
+  font-style: italic;
+  color: var(--cream-dim);
+}
+
+.docs-meta a {
+  color: var(--cream);
+}
+
+.doc-pages {
+  display: grid;
+  gap: 36px;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.doc-page {
+  animation: slide-onto-table 0.6s cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+
+.doc-page__sheet {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1px;
+  background: #fbfaf6;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 16px 26px -10px rgba(0, 0, 0, 0.55);
+}
+
+/* Faint ruled placeholder until the page is drawn */
+.doc-page__sheet:not(.is-rendered) {
+  background:
+    repeating-linear-gradient(transparent 0 23px, rgba(44, 42, 51, 0.06) 23px 24px) 0 60px / 100% calc(100% - 120px) no-repeat,
+    #fbfaf6;
+}
+
+.doc-page__sheet canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.doc-page__number {
+  margin: 10px 0 0;
+  font-family: var(--font-print-sc);
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--cream-dim);
+}
+
+/* pdf.js text layer: invisible text positioned over the canvas, so it can be selected and read */
+.textLayer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  line-height: 1;
+  text-align: initial;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+}
+
+.textLayer span,
+.textLayer br {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: var(--cursor);
+  transform-origin: 0% 0%;
+}
+
+.textLayer ::selection {
+  background: rgba(244, 214, 92, 0.55);
 }
 
 /* ---------- Motion ---------- */

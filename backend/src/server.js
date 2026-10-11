@@ -9,6 +9,8 @@ const { updateGameRatings } = require('./glicko');
 const UPLOADS_DIR = path.join(__dirname, '..', 'uploads');
 const PLAYER_PHOTOS_DIR = path.join(UPLOADS_DIR, 'players');
 const GAME_PHOTOS_DIR = path.join(UPLOADS_DIR, 'games');
+// The design document lives in the project root; the Documentation page renders it
+const DESIGN_DOC_PATH = path.join(__dirname, '..', '..', 'Ranking Catan v1.5 - Software Design Document - ___-1.pdf');
 
 const app = express();
 app.use(cors());
@@ -16,6 +18,12 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.join(__dirname, '..', '..', 'frontend')));
 app.use('/uploads', express.static(UPLOADS_DIR));
 app.use(auth.attachUser);
+
+app.get('/docs/design-document.pdf', (req, res) => {
+  res.sendFile(DESIGN_DOC_PATH, (err) => {
+    if (err && !res.headersSent) res.status(404).json({ error: 'The design document is missing' });
+  });
+});
 
 // Photos arrive already cropped and re-encoded to JPEG by the browser (see frontend/common.js),
 // so only JPEG data URLs are accepted. Returns a Buffer, or null if it isn't a JPEG.
