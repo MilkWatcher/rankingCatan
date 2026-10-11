@@ -69,9 +69,31 @@ async function init() {
       FOREIGN KEY (game_id) REFERENCES games(id),
       FOREIGN KEY (player_id) REFERENCES players(id)
     );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY,
+      player_id INTEGER NOT NULL,
+      created_at TEXT DEFAULT (datetime('now')),
+      expires_at TEXT NOT NULL,
+      FOREIGN KEY (player_id) REFERENCES players(id)
+    );
   `);
 
+  // Columns added after the first release; existing databases are upgraded in place
+  addColumnIfMissing('games', 'board_photo_url', 'TEXT');
+  addColumnIfMissing('games', 'logged_by', 'INTEGER');
+  addColumnIfMissing('game_results', 'rating_before', 'REAL');
+  addColumnIfMissing('game_results', 'rating_after', 'REAL');
+
   save();
+}
+
+// SQLite has no "ADD COLUMN IF NOT EXISTS"
+function addColumnIfMissing(table, column, type) {
+  const columns = all(`PRAGMA table_info(${table})`).map((c) => c.name);
+  if (!columns.includes(column)) {
+    db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+  }
 }
 
 // Run a write statement (INSERT/UPDATE/DELETE). Saves to disk after.

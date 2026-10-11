@@ -1,110 +1,334 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Ranking Catan - Log Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log a game · Ranking Catan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Nanum+Pen+Script&family=Reenie+Beanie&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="sound.js" defer></script>
+<script src="common.js" defer></script>
 </head>
 <body>
-<h1>Ranking Catan</h1>
-<nav>
-  <a href="index.html">Leaderboard</a> |
-  <a href="players.html">Players</a> |
-  <a href="log-game.html">Log Game</a>
-</nav>
+<a class="skip-link" href="#main">Skip to score pad</a>
 
-<h2>Log Game</h2>
-<form id="log-game-form">
-  <label>Board Difficulty (1-5): <input type="number" id="boardDifficulty" min="1" max="5" required></label><br>
-  <label>Points to Win: <input type="number" id="ptw" min="1" required></label><br>
-  <label>Description: <input type="text" id="description"></label><br>
+<header id="site-header" class="site-header" data-active="log"></header>
 
-  <h3>Results</h3>
-  <table id="results-table" border="1" cellpadding="4">
-    <thead>
-      <tr>
-        <th>Player</th>
-        <th>Final VP</th>
-        <th>Largest Army</th>
-        <th>Longest Road</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody id="results-body"></tbody>
-  </table>
-  <button type="button" id="add-row-btn">Add Player Row</button>
-  <br><br>
-  <button type="submit">Submit Game</button>
-</form>
-<p id="log-game-message"></p>
+<main id="main" class="page-shell">
+  <div class="sheet-wrap score-pad">
+    <section class="sheet" aria-labelledby="pad-heading">
+      <header class="pad-header">
+        <p class="eyebrow">Ranking Catan &middot; Score pad</p>
+        <h1 id="pad-heading">Game record</h1>
+      </header>
+
+      <p class="sheet__note ruled" id="pad-gate" hidden></p>
+
+      <form id="log-game-form" novalidate hidden>
+        <div class="pad-grid">
+          <fieldset class="line-fieldset" id="difficulty-field">
+            <legend class="printed-label ruled ruled--print">Board difficulty</legend>
+            <div class="circle-choices" id="difficulty-choices"></div>
+          </fieldset>
+
+          <div class="line-field">
+            <label class="printed-label ruled ruled--print" for="ptw">Points to win</label>
+            <input class="pencil-input ruled" type="number" id="ptw" min="3" max="30" step="1" value="10" inputmode="numeric" required>
+          </div>
+
+          <div class="line-field span-2">
+            <label class="printed-label ruled ruled--print" for="description">Notes <span class="hint">(optional)</span></label>
+            <input class="pencil-input ruled" type="text" id="description" maxlength="120" autocomplete="off" placeholder="Map, expansion, a comeback…">
+          </div>
+        </div>
+
+        <div class="board-photo-field">
+          <div class="ruled-row">
+            <span class="printed-label ruled ruled--print" id="board-photo-label">Board photo <span class="hint">(required)</span></span>
+          </div>
+          <div class="board-shot" id="board-shot">
+            <label class="pencil-button" for="board-photo" id="board-shot-prompt">
+              <svg class="camera-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 10.5h5l2.2-3.5h9.6l2.2 3.5h5v15H4z"/><circle cx="16" cy="17.5" r="5"/></svg>
+              Take a photo of the board
+            </label>
+          </div>
+          <div class="ruled-row">
+            <label class="pencil-button pencil-button--small ruled" for="board-photo" id="board-retake" hidden>Retake photo</label>
+          </div>
+          <input class="visually-hidden" type="file" id="board-photo" accept="image/*" capture="environment" aria-labelledby="board-photo-label">
+        </div>
+
+        <h2 class="results-heading ruled ruled--double ruled--print">Results</h2>
+        <div class="table-scroll">
+          <table class="results">
+            <colgroup>
+              <col>
+              <col class="c-vp">
+              <col class="c-check" span="2">
+              <col class="c-remove">
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col"><span class="ruled ruled--print">Player</span></th>
+                <th scope="col" class="center"><span class="ruled ruled--print">Final VP</span></th>
+                <th scope="col" class="center"><span class="ruled ruled--print">Largest Army</span></th>
+                <th scope="col" class="center"><span class="ruled ruled--print">Longest Road</span></th>
+                <th scope="col"><span class="visually-hidden">Remove</span></th>
+              </tr>
+            </thead>
+            <tbody id="results-body"></tbody>
+          </table>
+        </div>
+        <button type="button" class="pencil-button ruled" id="add-row-btn">+ Add a player</button>
+
+        <div class="form-actions">
+          <button type="submit" class="stamp" id="submit-game">Record game</button>
+        </div>
+        <div class="form-message ruled" id="log-game-message" role="status"></div>
+      </form>
+    </section>
+  </div>
+</main>
 
 <script>
-let allPlayers = [];
+const START_ROWS = 4;
+const CIRCLE_PATH = 'M31 5 C 22 0, 7 3, 4 13 C 1 24, 17 31, 30 28 C 42 25, 44 12, 35 6 C 31 3.5, 26 3, 21 4.5';
+const TICK_SVG = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M3 12 C 5 14, 7 17, 9 19 C 13 12, 17 6, 22 2"/></svg>';
 
-async function loadPlayers() {
-  const res = await fetch('/api/players');
-  allPlayers = await res.json();
+let allPlayers = [];
+let viewer = null;
+let boardPhoto = null; // resized JPEG data URL
+const body = document.getElementById('results-body');
+const messageEl = document.getElementById('log-game-message');
+
+function renderDifficulty() {
+  document.getElementById('difficulty-choices').innerHTML = [1, 2, 3, 4, 5]
+    .map((n) => `
+      <label class="circle-choice ruled ruled--print">
+        <input type="radio" name="difficulty" value="${n}" aria-label="Difficulty ${n} of 5">
+        <span class="digit" aria-hidden="true">${n}<svg viewBox="0 0 44 32" preserveAspectRatio="none"><path d="${CIRCLE_PATH}"/></svg></span>
+      </label>`)
+    .join('');
 }
 
+function setBoardPhoto(dataUrl) {
+  boardPhoto = dataUrl;
+  const shot = document.getElementById('board-shot');
+  shot.removeAttribute('aria-invalid');
+  shot.classList.toggle('has-photo', Boolean(dataUrl));
+  document.getElementById('board-retake').hidden = !dataUrl;
+  document.getElementById('board-shot-prompt').hidden = Boolean(dataUrl);
+  shot.querySelector('img')?.remove();
+  if (dataUrl) shot.insertAdjacentHTML('beforeend', '<img src="' + dataUrl + '" alt="The board you just photographed">');
+}
+
+document.getElementById('board-photo').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    sfx.shutter();
+    setBoardPhoto(await resizeImage(file, { maxEdge: 1600 }));
+    messageEl.textContent = '';
+  } catch (err) {
+    showErrors([{ text: err.message }]);
+  }
+});
+
 function playerOptions() {
-  return allPlayers.map((p) => `<option value="${p.id}">${p.username}</option>`).join('');
+  return '<option value="">Choose player…</option>' +
+    allPlayers.map((p) => `<option value="${p.id}">${escapeHtml(p.username)}</option>`).join('');
+}
+
+function tick(className, shortLabel) {
+  return `<label class="tick"><input type="checkbox" class="${className}"><span></span>${TICK_SVG}</label><span class="tick-label ruled ruled--print" aria-hidden="true">${shortLabel}</span>`;
 }
 
 function addRow() {
   const tr = document.createElement('tr');
   tr.innerHTML = `
-    <td><select class="player-select">${playerOptions()}</select></td>
-    <td><input type="number" class="final-vp" min="0" required></td>
-    <td><input type="checkbox" class="largest-army"></td>
-    <td><input type="checkbox" class="longest-road"></td>
-    <td><button type="button" class="remove-row-btn">Remove</button></td>
-  `;
-  tr.querySelector('.remove-row-btn').addEventListener('click', () => tr.remove());
-  document.getElementById('results-body').appendChild(tr);
+    <td><select class="pencil-input ruled player-select">${playerOptions()}</select></td>
+    <td class="center"><input class="pencil-input final-vp" type="number" placeholder="VP" min="0" max="30" step="1" inputmode="numeric"></td>
+    <td class="center">${tick('largest-army', 'Army')}</td>
+    <td class="center">${tick('longest-road', 'Road')}</td>
+    <td><button type="button" class="remove-row ruled">&times;</button></td>`;
+  body.appendChild(tr);
+  labelRows();
+  return tr;
 }
 
-document.getElementById('add-row-btn').addEventListener('click', addRow);
+// Row numbers are part of each control's accessible name, so refresh them when rows change.
+function labelRows() {
+  [...body.rows].forEach((tr, i) => {
+    const n = i + 1;
+    tr.querySelector('.player-select').setAttribute('aria-label', `Player, row ${n}`);
+    tr.querySelector('.final-vp').setAttribute('aria-label', `Final victory points, row ${n}`);
+    tr.querySelector('.largest-army').setAttribute('aria-label', `Largest Army, row ${n}`);
+    tr.querySelector('.longest-road').setAttribute('aria-label', `Longest Road, row ${n}`);
+    tr.querySelector('.remove-row').setAttribute('aria-label', `Remove row ${n}`);
+  });
+}
+
+function resetRows() {
+  body.innerHTML = '';
+  for (let i = 0; i < START_ROWS; i++) addRow();
+}
+
+document.getElementById('add-row-btn').addEventListener('click', () => {
+  addRow().querySelector('.player-select').focus();
+});
+
+body.addEventListener('click', (e) => {
+  const remove = e.target.closest('.remove-row');
+  if (!remove) return;
+  const row = remove.closest('tr');
+  const next = row.nextElementSibling || row.previousElementSibling;
+  row.remove();
+  labelRows();
+  (next?.querySelector('.remove-row') || document.getElementById('add-row-btn')).focus();
+});
+
+// Only one player can hold Largest Army / Longest Road at the end of a game.
+body.addEventListener('change', (e) => {
+  const box = e.target;
+  box.removeAttribute('aria-invalid');
+  if (box.type === 'checkbox' && box.checked) sfx.pencil();
+  for (const cls of ['largest-army', 'longest-road']) {
+    if (box.classList.contains(cls) && box.checked) {
+      body.querySelectorAll(`.${cls}`).forEach((other) => {
+        if (other !== box) other.checked = false;
+      });
+    }
+  }
+});
+
+function showErrors(errors) {
+  messageEl.classList.add('is-error');
+  messageEl.innerHTML = errors.length === 1
+    ? escapeHtml(errors[0].text)
+    : `<ul>${errors.map((e) => `<li>${escapeHtml(e.text)}</li>`).join('')}</ul>`;
+  errors.forEach((e) => e.el?.setAttribute('aria-invalid', 'true'));
+  errors.find((e) => e.el)?.el.focus();
+}
+
+function collect() {
+  const errors = [];
+  const form = document.getElementById('log-game-form');
+  form.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
+
+  const difficulty = form.querySelector('input[name="difficulty"]:checked');
+  if (!difficulty) {
+    errors.push({ text: 'Circle a board difficulty.', el: form.querySelector('input[name="difficulty"]') });
+  }
+
+  if (!boardPhoto) {
+    errors.push({ text: 'Take a photo of the board.', el: document.getElementById('board-photo') });
+    document.getElementById('board-shot').setAttribute('aria-invalid', 'true');
+  }
+
+  const ptwInput = document.getElementById('ptw');
+  const ptw = Number(ptwInput.value);
+  if (!Number.isInteger(ptw) || ptw < 3 || ptw > 30) {
+    errors.push({ text: 'Points to win should be a whole number between 3 and 30.', el: ptwInput });
+  }
+
+  const results = [];
+  const seen = new Set();
+  [...body.rows].forEach((tr, i) => {
+    const select = tr.querySelector('.player-select');
+    const vpInput = tr.querySelector('.final-vp');
+    if (!select.value && vpInput.value === '') return; // blank rows are ignored
+
+    const n = i + 1;
+    if (!select.value) {
+      errors.push({ text: `Row ${n}: choose a player.`, el: select });
+    } else if (seen.has(select.value)) {
+      errors.push({ text: `Row ${n}: that player is already on the sheet.`, el: select });
+    }
+    seen.add(select.value);
+
+    const vp = Number(vpInput.value);
+    if (vpInput.value === '' || !Number.isInteger(vp) || vp < 0) {
+      errors.push({ text: `Row ${n}: write down their final VP.`, el: vpInput });
+    }
+
+    results.push({
+      playerId: Number(select.value),
+      finalVp: vp,
+      largestArmy: tr.querySelector('.largest-army').checked,
+      longestRoad: tr.querySelector('.longest-road').checked,
+    });
+  });
+
+  if (results.length < 2) {
+    errors.push({ text: 'A game needs at least two players.', el: errors.length ? null : body.querySelector('.player-select') });
+  }
+
+  return {
+    errors,
+    payload: {
+      boardDifficulty: Number(difficulty?.value),
+      ptw,
+      description: document.getElementById('description').value.trim(),
+      results,
+      boardPhoto,
+    },
+  };
+}
 
 document.getElementById('log-game-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const messageEl = document.getElementById('log-game-message');
-
-  const boardDifficulty = Number(document.getElementById('boardDifficulty').value);
-  const ptw = Number(document.getElementById('ptw').value);
-  const description = document.getElementById('description').value.trim();
-
-  const rows = [...document.querySelectorAll('#results-body tr')];
-  if (rows.length < 2) {
-    messageEl.textContent = 'At least 2 player results are required';
+  const { errors, payload } = collect();
+  if (errors.length) {
+    showErrors(errors);
     return;
   }
 
-  const results = rows.map((row) => ({
-    playerId: Number(row.querySelector('.player-select').value),
-    finalVp: Number(row.querySelector('.final-vp').value),
-    largestArmy: row.querySelector('.largest-army').checked,
-    longestRoad: row.querySelector('.longest-road').checked,
-  }));
+  const submit = document.getElementById('submit-game');
+  submit.disabled = true;
+  messageEl.classList.remove('is-error');
+  messageEl.textContent = 'Tallying…';
 
-  const res = await fetch('/api/games', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ boardDifficulty, ptw, description, results }),
-  });
-  const data = await res.json();
-
-  if (!res.ok) {
-    messageEl.textContent = data.error;
-    return;
+  try {
+    const data = await postJson('/api/games', payload);
+    const played = payload.results.some((r) => r.playerId === viewer.id);
+    e.target.reset();
+    resetRows();
+    setBoardPhoto(null);
+    sfx.dice();
+    messageEl.innerHTML = played
+      ? `Game #${Number(data.gameId)} recorded. <a href="${profileUrl(viewer.id)}">See it on your profile &rarr;</a>`
+      : `Game #${Number(data.gameId)} recorded. <a href="index.html">See the standings &rarr;</a>`;
+  } catch (err) {
+    showErrors([{ text: err.message }]);
+  } finally {
+    submit.disabled = false;
   }
-
-  messageEl.textContent = `Game ${data.gameId} logged. Ratings updated.`;
-  e.target.reset();
-  document.getElementById('results-body').innerHTML = '';
 });
 
-loadPlayers().then(() => {
-  addRow();
-  addRow();
+document.getElementById('difficulty-choices').addEventListener('change', () => sfx.pencil());
+
+document.addEventListener('DOMContentLoaded', async () => {
+  viewer = await currentUser();
+  if (!viewer) {
+    const gate = document.getElementById('pad-gate');
+    gate.innerHTML = `Only signed-in players can log a game. <a href="${signInUrl()}">Sign in &rarr;</a>`;
+    gate.hidden = false;
+    return;
+  }
+  document.getElementById('log-game-form').hidden = false;
+  renderDifficulty();
+  try {
+    allPlayers = await api('/api/players');
+  } catch (err) {
+    showErrors([{ text: err.message }]);
+  }
+  resetRows();
+  if (!allPlayers.length) {
+    messageEl.innerHTML = `There's nobody to pick yet. <a href="players.html">Add players first &rarr;</a>`;
+  }
 });
 </script>
 </body>

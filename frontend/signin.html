@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Ranking Catan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Nanum+Pen+Script&family=Reenie+Beanie&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="sound.js" defer></script>
+<script src="common.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to sign in</a>
+
+<header id="site-header" class="site-header" data-active=""></header>
+
+<main id="main" class="page-shell">
+  <div class="index-card auth-card">
+    <section class="sheet" aria-label="Your account">
+      <div class="tabs" role="tablist" aria-label="Sign in or sign up">
+        <button type="button" class="tab ruled ruled--double" role="tab" id="tab-signin" aria-controls="panel-signin" aria-selected="true">Sign in</button>
+        <button type="button" class="tab ruled ruled--double" role="tab" id="tab-signup" aria-controls="panel-signup" aria-selected="false" tabindex="-1">Sign up</button>
+      </div>
+
+      <form id="panel-signin" role="tabpanel" aria-labelledby="tab-signin" novalidate>
+        <div class="line-field">
+          <label class="printed-label ruled ruled--print" for="si-name">Name</label>
+          <input class="pencil-input ruled" type="text" id="si-name" autocomplete="username" spellcheck="false" required>
+        </div>
+        <div class="line-field line-field--action">
+          <label class="printed-label ruled ruled--print" for="si-pass">Password</label>
+          <input class="pencil-input ruled" type="password" id="si-pass" autocomplete="current-password" required>
+          <button type="button" class="pencil-button pencil-button--small ruled" data-reveal="si-pass">show</button>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="stamp">Sign in</button>
+        </div>
+        <p class="form-message ruled" id="si-message" role="status"></p>
+      </form>
+
+      <form id="panel-signup" role="tabpanel" aria-labelledby="tab-signup" novalidate hidden>
+        <div class="line-field">
+          <label class="printed-label ruled ruled--print" for="su-name">Name</label>
+          <input class="pencil-input ruled" type="text" id="su-name" maxlength="24" autocomplete="username" spellcheck="false" required>
+        </div>
+        <div class="line-field line-field--action">
+          <label class="printed-label ruled ruled--print" for="su-pass">Password <span class="hint">(8+)</span></label>
+          <input class="pencil-input ruled" type="password" id="su-pass" minlength="8" autocomplete="new-password" required>
+          <button type="button" class="pencil-button pencil-button--small ruled" data-reveal="su-pass">show</button>
+        </div>
+        <div class="line-field">
+          <label class="printed-label ruled ruled--print" for="su-pronouns">Pronouns <span class="hint">(optional)</span></label>
+          <input class="pencil-input ruled" type="text" id="su-pronouns" maxlength="20" autocomplete="off" placeholder="they/them…">
+        </div>
+
+        <fieldset class="line-fieldset line-fieldset--stacked">
+          <legend class="printed-label ruled ruled--print">Colour <span class="hint">(optional)</span></legend>
+          <div class="swatches" id="su-swatches"></div>
+        </fieldset>
+
+        <div class="photo-field">
+          <div id="su-preview"></div>
+          <div class="photo-actions">
+            <span class="printed-label ruled ruled--print">Photo <span class="hint">(optional)</span></span>
+            <label class="pencil-button ruled" for="su-photo">Choose a photo</label>
+            <input class="visually-hidden" type="file" id="su-photo" accept="image/*">
+            <button type="button" class="pencil-button ruled" id="su-clear" hidden>Remove photo</button>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="stamp">Join Ranking Catan</button>
+        </div>
+        <p class="form-message ruled" id="su-message" role="status"></p>
+      </form>
+    </section>
+  </div>
+</main>
+
+<script>
+const tabs = [document.getElementById('tab-signin'), document.getElementById('tab-signup')];
+
+// Only follow same-site page links back after signing in
+function nextUrl(fallback) {
+  const next = new URLSearchParams(location.search).get('next');
+  return next && /^[\w-]+\.html(\?[\w=&%.-]*)?$/.test(next) ? next : fallback;
+}
+
+function selectTab(tab, focus = false) {
+  tabs.forEach((t) => {
+    const selected = t === tab;
+    t.setAttribute('aria-selected', String(selected));
+    t.tabIndex = selected ? 0 : -1;
+    document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+  });
+  if (focus) tab.focus();
+}
+
+tabs.forEach((tab, i) => {
+  tab.addEventListener('click', () => selectTab(tab));
+  tab.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    selectTab(tabs[(i + 1) % tabs.length], true);
+  });
+});
+
+document.querySelectorAll('[data-reveal]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const input = document.getElementById(button.dataset.reveal);
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    button.textContent = show ? 'hide' : 'show';
+  });
+});
+
+function invalid(input, message, text) {
+  input.setAttribute('aria-invalid', 'true');
+  setMessage(message, text, true);
+  input.focus();
+}
+
+document.addEventListener('input', (e) => e.target.removeAttribute?.('aria-invalid'));
+
+// ---------- Sign in ----------
+
+document.getElementById('panel-signin').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = document.getElementById('si-name');
+  const pass = document.getElementById('si-pass');
+  const message = document.getElementById('si-message');
+  if (!name.value.trim()) return invalid(name, message, 'Enter your name.');
+  if (!pass.value) return invalid(pass, message, 'Enter your password.');
+
+  const submit = e.target.querySelector('[type="submit"]');
+  submit.disabled = true;
+  setMessage(message, 'Checking…');
+  try {
+    const { user } = await postJson('/api/auth/login', { username: name.value.trim(), password: pass.value });
+    location.href = nextUrl(profileUrl(user.id));
+  } catch (err) {
+    setMessage(message, err.message, true);
+    pass.value = '';
+    pass.focus();
+    submit.disabled = false;
+  }
+});
+
+// ---------- Sign up ----------
+
+let signupForm = null;
+
+document.getElementById('panel-signup').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = document.getElementById('su-name');
+  const pass = document.getElementById('su-pass');
+  const message = document.getElementById('su-message');
+  if (!name.value.trim()) return invalid(name, message, 'Pick a name to play under.');
+  if (pass.value.length < 8) return invalid(pass, message, 'Passwords need at least 8 characters.');
+
+  const submit = e.target.querySelector('[type="submit"]');
+  submit.disabled = true;
+  setMessage(message, 'Writing you in…');
+  try {
+    const { user, claimed } = await postJson('/api/auth/signup', {
+      username: name.value.trim(),
+      password: pass.value,
+      pronouns: document.getElementById('su-pronouns').value.trim(),
+      colorName: signupForm.color(),
+    });
+    if (signupForm.photo()) {
+      await uploadPlayerPhoto(user.id, signupForm.photo()).catch(() => {});
+    }
+    if (claimed) {
+      setMessage(message, "That name was a guest. It's yours now, games and all.");
+      setTimeout(() => { location.href = nextUrl(profileUrl(user.id)); }, 1400);
+    } else {
+      location.href = nextUrl(profileUrl(user.id));
+    }
+  } catch (err) {
+    if (/name/i.test(err.message)) name.setAttribute('aria-invalid', 'true');
+    setMessage(message, err.message, true);
+    submit.disabled = false;
+  }
+});
+
+document.addEventListener('DOMContentLoaded', async () => {
+  renderSwatches(document.getElementById('su-swatches'));
+  signupForm = bindPlayerForm(document.getElementById('panel-signup'), {
+    nameInput: document.getElementById('su-name'),
+    photoInput: document.getElementById('su-photo'),
+    clearButton: document.getElementById('su-clear'),
+    preview: document.getElementById('su-preview'),
+    onError: (text) => setMessage(document.getElementById('su-message'), text, true),
+  });
+
+  if (new URLSearchParams(location.search).get('mode') === 'signup') selectTab(tabs[1]);
+
+  const user = await currentUser();
+  if (user) location.replace(nextUrl(profileUrl(user.id)));
+});
+</script>
+</body>
+</html>

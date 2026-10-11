@@ -1,82 +1,222 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Ranking Catan - Players</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Players · Ranking Catan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Nanum+Pen+Script&family=Reenie+Beanie&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="sound.js" defer></script>
+<script src="common.js" defer></script>
 </head>
 <body>
-<h1>Ranking Catan</h1>
-<nav>
-  <a href="index.html">Leaderboard</a> |
-  <a href="players.html">Players</a> |
-  <a href="log-game.html">Log Game</a>
-</nav>
+<a class="skip-link" href="#main">Skip to players</a>
 
-<h2>Add Player</h2>
-<form id="add-player-form">
-  <label>Username: <input type="text" id="username" required></label>
-  <label>Pronouns: <input type="text" id="pronouns"></label>
-  <label>Color: <input type="text" id="colorName"></label>
-  <button type="submit">Add Player</button>
-</form>
-<p id="add-player-message"></p>
+<header id="site-header" class="site-header" data-active="players"></header>
 
-<h2>Players</h2>
-<table border="1" cellpadding="4">
-  <thead>
-    <tr>
-      <th>ID</th>
-      <th>Username</th>
-      <th>Pronouns</th>
-      <th>Color</th>
-    </tr>
-  </thead>
-  <tbody id="players-body"></tbody>
-</table>
+<main id="main" class="page-shell">
+  <h1 class="visually-hidden">Players</h1>
+
+  <div class="players-layout">
+    <div class="index-card">
+      <!-- Signed out: invitation to join -->
+      <section class="sheet" id="join-card" aria-labelledby="join-heading" hidden>
+        <h2 class="sheet__title ruled ruled--double" id="join-heading">Join the table</h2>
+        <p class="sheet__note ruled">Sign up to log games, keep a profile and see every board you've played.</p>
+        <div class="ruled-row"><a class="pencil-button ruled" id="join-link" href="signin.html?mode=signup">Sign up &rarr;</a></div>
+        <div class="ruled-row"><a class="pencil-button pencil-button--small ruled" id="signin-link" href="signin.html">Already playing? Sign in</a></div>
+      </section>
+
+      <!-- Signed in: add a friend who doesn't have an account -->
+      <section class="sheet" id="guest-card" aria-labelledby="guest-heading" hidden>
+        <h2 class="sheet__title ruled ruled--double" id="guest-heading">Add a guest</h2>
+
+        <form id="add-player-form" novalidate>
+          <div class="line-field">
+            <label class="printed-label ruled ruled--print" for="username">Name</label>
+            <input class="pencil-input ruled" type="text" id="username" name="username" required maxlength="24" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="line-field">
+            <label class="printed-label ruled ruled--print" for="pronouns">Pronouns <span class="hint">(optional)</span></label>
+            <input class="pencil-input ruled" type="text" id="pronouns" name="pronouns" maxlength="20" autocomplete="off" placeholder="they/them…">
+          </div>
+
+          <fieldset class="line-fieldset line-fieldset--stacked">
+            <legend class="printed-label ruled ruled--print">Colour <span class="hint">(optional)</span></legend>
+            <div class="swatches" id="swatches"></div>
+          </fieldset>
+
+          <div class="photo-field">
+            <div id="photo-preview"></div>
+            <div class="photo-actions">
+              <span class="printed-label ruled ruled--print">Photo <span class="hint">(optional)</span></span>
+              <label class="pencil-button ruled" for="photo">Choose a photo</label>
+              <input class="visually-hidden" type="file" id="photo" accept="image/*">
+              <button type="button" class="pencil-button ruled" id="clear-photo" hidden>Remove photo</button>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="stamp" id="add-player-submit">Add to roster</button>
+          </div>
+          <p class="form-message ruled" id="add-player-message" role="status"></p>
+        </form>
+      </section>
+    </div>
+
+    <section aria-labelledby="roster-heading">
+      <h2 class="table-heading" id="roster-heading">The roster</h2>
+      <p class="roster-empty" id="roster-note" role="status">Gathering everyone&hellip;</p>
+      <ul class="roster" id="roster"></ul>
+    </section>
+  </div>
+</main>
 
 <script>
-async function loadPlayers() {
-  const res = await fetch('/api/players');
-  const players = await res.json();
-  const body = document.getElementById('players-body');
-  body.innerHTML = '';
-  players.forEach((p) => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${p.id}</td>
-      <td>${p.username}</td>
-      <td>${p.pronouns || ''}</td>
-      <td>${p.color_name || ''}</td>
-    `;
-    body.appendChild(tr);
-  });
+let viewer = null;
+let playerForm = null;
+
+function canChangePhoto(player) {
+  return Boolean(viewer) && (player.id === viewer.id || player.isGuest);
 }
 
-document.getElementById('add-player-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const username = document.getElementById('username').value.trim();
-  const pronouns = document.getElementById('pronouns').value.trim();
-  const colorName = document.getElementById('colorName').value.trim();
-  const messageEl = document.getElementById('add-player-message');
+function rosterItem(player, index) {
+  const hasPhoto = Boolean(player.profile_picture_url);
+  const photoControls = canChangePhoto(player)
+    ? `<button type="button" class="tag-button" data-action="photo"
+         aria-label="${hasPhoto ? 'Change' : 'Add'} photo for ${escapeHtml(player.username)}">
+         ${hasPhoto ? 'Change photo' : 'Add photo'}
+       </button>
+       <input type="file" accept="image/*" class="visually-hidden" tabindex="-1" aria-hidden="true">
+       <p class="roster-status" role="status"></p>`
+    : '';
+  return `
+    <li style="--i:${index}" data-id="${player.id}">
+      <a class="roster-photo" href="${profileUrl(player.id)}">
+        ${instaxMarkup(player, { caption: player.username, meta: player.pronouns || '' })}
+      </a>
+      ${player.isGuest ? '<span class="guest-tag">Guest</span>' : ''}
+      ${photoControls}
+    </li>`;
+}
 
-  const res = await fetch('/api/players', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, pronouns, colorName }),
-  });
-  const data = await res.json();
-
-  if (!res.ok) {
-    messageEl.textContent = data.error;
+async function loadRoster() {
+  const list = document.getElementById('roster');
+  const note = document.getElementById('roster-note');
+  let players;
+  try {
+    players = await api('/api/players');
+  } catch (err) {
+    note.textContent = err.message;
+    note.hidden = false;
     return;
   }
 
-  messageEl.textContent = `Added ${data.username} (id ${data.playerId})`;
-  e.target.reset();
-  loadPlayers();
+  note.hidden = players.length > 0;
+  note.textContent = 'Nobody yet. Be the first to sign up.';
+  list.innerHTML = players.map(rosterItem).join('');
+  developPhotos(list);
+}
+
+function setUpGuestForm() {
+  const form = document.getElementById('add-player-form');
+  const nameInput = document.getElementById('username');
+  const message = document.getElementById('add-player-message');
+
+  renderSwatches(document.getElementById('swatches'));
+  playerForm = bindPlayerForm(form, {
+    nameInput,
+    photoInput: document.getElementById('photo'),
+    clearButton: document.getElementById('clear-photo'),
+    preview: document.getElementById('photo-preview'),
+    onError: (text) => setMessage(message, text, true),
+  });
+  nameInput.addEventListener('input', () => nameInput.removeAttribute('aria-invalid'));
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const username = nameInput.value.trim();
+    if (!username) {
+      nameInput.setAttribute('aria-invalid', 'true');
+      setMessage(message, 'Every player needs a name.', true);
+      nameInput.focus();
+      return;
+    }
+
+    const submit = document.getElementById('add-player-submit');
+    submit.disabled = true;
+    setMessage(message, 'Writing it down…');
+
+    try {
+      const player = await postJson('/api/players', {
+        username,
+        pronouns: document.getElementById('pronouns').value.trim(),
+        colorName: playerForm.color(),
+      });
+
+      let text = `${player.username} is on the roster.`;
+      let isError = false;
+      if (playerForm.photo()) {
+        try {
+          await uploadPlayerPhoto(player.playerId, playerForm.photo());
+        } catch (err) {
+          text = `${player.username} was added, but the photo didn't upload: ${err.message}`;
+          isError = true;
+        }
+      }
+
+      playerForm.reset();
+      setMessage(message, text, isError);
+      loadRoster();
+    } catch (err) {
+      if (/name/i.test(err.message)) nameInput.setAttribute('aria-invalid', 'true');
+      setMessage(message, err.message, true);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+}
+
+document.getElementById('roster').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-action="photo"]');
+  if (button) button.parentElement.querySelector('input[type="file"]').click();
 });
 
-loadPlayers();
+document.getElementById('roster').addEventListener('change', async (e) => {
+  const input = e.target;
+  if (input.type !== 'file' || !input.files[0]) return;
+  const item = input.closest('li');
+  const status = item.querySelector('.roster-status');
+  const button = item.querySelector('.tag-button');
+
+  sfx.shutter();
+  button.disabled = true;
+  setMessage(status, 'Developing…');
+  try {
+    await uploadPlayerPhoto(item.dataset.id, input.files[0]);
+    await loadRoster();
+    // The list was re-rendered; put focus back where the user was
+    document.querySelector(`#roster li[data-id="${item.dataset.id}"] .tag-button`)?.focus();
+  } catch (err) {
+    setMessage(status, err.message, true);
+    button.disabled = false;
+  }
+  input.value = '';
+});
+
+document.addEventListener('DOMContentLoaded', async () => {
+  viewer = await currentUser();
+  if (viewer) {
+    document.getElementById('guest-card').hidden = false;
+    setUpGuestForm();
+  } else {
+    document.getElementById('join-card').hidden = false;
+    document.getElementById('signin-link').href = signInUrl();
+  }
+  loadRoster();
+});
 </script>
 </body>
 </html>

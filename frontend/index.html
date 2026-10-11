@@ -1,61 +1,175 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Ranking Catan - Leaderboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standings · Ranking Catan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Nanum+Pen+Script&family=Reenie+Beanie&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="sound.js" defer></script>
+<script src="common.js" defer></script>
 </head>
 <body>
-<h1>Ranking Catan</h1>
-<nav>
-  <a href="index.html">Leaderboard</a> |
-  <a href="players.html">Players</a> |
-  <a href="log-game.html">Log Game</a>
-</nav>
+<a class="skip-link" href="#main">Skip to standings</a>
 
-<h2>Leaderboard</h2>
-<table border="1" cellpadding="4">
-  <thead>
-    <tr>
-      <th>#</th>
-      <th>Username</th>
-      <th>Rating</th>
-      <th>RD</th>
-      <th>Games</th>
-      <th>Wins</th>
-      <th>Win Rate</th>
-      <th>Avg VP</th>
-      <th>Largest Army Wins</th>
-      <th>Longest Road Wins</th>
-    </tr>
-  </thead>
-  <tbody id="leaderboard-body"></tbody>
-</table>
+<header id="site-header" class="site-header" data-active="standings"></header>
+
+<main id="main" class="page-shell">
+  <section aria-labelledby="podium-heading">
+    <h2 id="podium-heading" class="visually-hidden">Top three</h2>
+    <ol class="snapshots" id="snapshots"></ol>
+  </section>
+
+  <div class="sheet-wrap">
+    <article class="sheet sheet--binder" aria-labelledby="standings-heading">
+      <h1 class="sheet__title ruled ruled--double" id="standings-heading">Standings</h1>
+      <p class="sheet__subtitle ruled" id="standings-subtitle">&nbsp;</p>
+      <p class="sheet__note ruled" id="sheet-note" role="status">Fetching the scores&hellip;</p>
+
+      <div class="table-scroll" id="standings-scroll" hidden>
+        <table class="standings">
+          <caption class="visually-hidden">All players ranked by Glicko-2 rating</caption>
+          <colgroup>
+            <col class="c-rank">
+            <col>
+            <col class="c-rating">
+            <col class="c-rd">
+            <col class="c-num" span="6">
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col" class="rank"><span class="cell ruled"><span class="rank-mark">#</span></span></th>
+              <th scope="col" class="c-player"><span class="cell ruled">Player</span></th>
+              <th scope="col" class="rating"><span class="cell ruled">Rating</span></th>
+              <th scope="col" class="rd" title="Rating deviation: how unsure the rating still is. Smaller means more settled."><span class="cell ruled"><span aria-hidden="true">&plusmn;</span><span class="visually-hidden">Rating deviation</span></span></th>
+              <th scope="col" class="num"><span class="cell ruled">Games</span></th>
+              <th scope="col" class="num"><span class="cell ruled">Wins</span></th>
+              <th scope="col" class="num"><span class="cell ruled">Win %</span></th>
+              <th scope="col" class="num"><span class="cell ruled">Avg VP</span></th>
+              <th scope="col" class="num" title="Games ending with Largest Army"><span class="cell ruled"><span aria-hidden="true">Army</span><span class="visually-hidden">Largest Army</span></span></th>
+              <th scope="col" class="num" title="Games ending with Longest Road"><span class="cell ruled"><span aria-hidden="true">Road</span><span class="visually-hidden">Longest Road</span></span></th>
+            </tr>
+          </thead>
+          <tbody id="ranked-body"></tbody>
+          <tbody class="unplayed" id="unplayed-body"></tbody>
+        </table>
+      </div>
+    </article>
+  </div>
+</main>
 
 <script>
-async function loadLeaderboard() {
-  const res = await fetch('/api/leaderboard');
-  const rows = await res.json();
-  const body = document.getElementById('leaderboard-body');
-  body.innerHTML = '';
-  rows.forEach((row, i) => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${i + 1}</td>
-      <td>${row.username}</td>
-      <td>${row.rating.toFixed(1)}</td>
-      <td>${row.rating_deviation.toFixed(1)}</td>
-      <td>${row.games_played}</td>
-      <td>${row.wins}</td>
-      <td>${(row.winRate * 100).toFixed(0)}%</td>
-      <td>${row.averageVp.toFixed(1)}</td>
-      <td>${row.largest_army_wins}</td>
-      <td>${row.longest_road_wins}</td>
-    `;
-    body.appendChild(tr);
-  });
+const PODIUM_SIZE = 3;
+const RANK_CIRCLE = `<svg class="rank-circle" viewBox="0 0 44 32" preserveAspectRatio="none" aria-hidden="true"><path d="M31 5 C 22 0, 7 3, 4 13 C 1 24, 17 31, 30 28 C 42 25, 44 12, 35 6 C 31 3.5, 26 3, 21 4.5"/></svg>`;
+
+const COLUMNS = 10;
+
+function cell(content, { col, row, className = '' }) {
+  return `<td class="${className}"><span class="cell ruled" style="--row:${row};--col:${col}">${content}</span></td>`;
 }
 
-loadLeaderboard();
+function rowMarkup(player, rowIndex, rank) {
+  const played = player.games_played > 0;
+  const at = (col, className) => ({ col, row: rowIndex, className });
+
+  const rankContent = rank
+    ? `<span class="rank-mark" style="--row:${rowIndex}">${rank}${rank <= PODIUM_SIZE ? RANK_CIRCLE : ''}</span>`
+    : '';
+
+  return `
+    <tr>
+      ${cell(rankContent, at(0, 'rank'))}
+      ${cell(`<a class="player-link" href="${profileUrl(player.playerId)}">${escapeHtml(player.username)}</a>`, at(1, 'c-player'))}
+      ${cell(played ? Math.round(player.rating) : '&mdash;', at(2, 'rating'))}
+      ${cell(played ? `&plusmn;${Math.round(player.rating_deviation)}` : '', at(3, 'rd'))}
+      ${cell(player.games_played, at(4, 'num'))}
+      ${cell(player.wins, at(5, 'num'))}
+      ${cell(played ? `${Math.round(player.winRate * 100)}%` : '&mdash;', at(6, 'num'))}
+      ${cell(played ? player.averageVp.toFixed(1) : '&mdash;', at(7, 'num'))}
+      ${cell(player.largest_army_wins, at(8, 'num'))}
+      ${cell(player.longest_road_wins, at(9, 'num'))}
+    </tr>`;
+}
+
+function renderSnapshots(ranked) {
+  const list = document.getElementById('snapshots');
+  const slots = [];
+  for (let i = 0; i < PODIUM_SIZE; i++) {
+    const player = ranked[i];
+    const place = ordinal(i + 1);
+    const markup = player
+      ? instaxMarkup(player, {
+          caption: player.username,
+          meta: `${place} · ${Math.round(player.rating)}`,
+          label: `${place} place: ${player.username}, rating ${Math.round(player.rating)}`,
+        })
+      : instaxMarkup(null, { caption: '—', label: `${place} place: nobody yet` });
+    slots.push(player
+      ? `<li class="rank-${i + 1}"><a href="${profileUrl(player.playerId)}">${markup}</a></li>`
+      : `<li class="rank-${i + 1}">${markup}</li>`);
+  }
+  list.innerHTML = slots.join('');
+  developPhotos(list);
+}
+
+function showNote(html, { error = false } = {}) {
+  const note = document.getElementById('sheet-note');
+  note.innerHTML = html;
+  note.classList.toggle('is-error', error);
+  note.hidden = false;
+}
+
+async function loadStandings() {
+  showNote('Fetching the scores&hellip;');
+  renderSnapshots([]);
+
+  let rows;
+  try {
+    rows = await api('/api/leaderboard');
+  } catch (err) {
+    showNote(
+      `${escapeHtml(err.message)}
+       <button type="button" class="pencil-button" id="retry">Try again</button>`,
+      { error: true }
+    );
+    document.getElementById('retry').addEventListener('click', loadStandings);
+    return;
+  }
+
+  // Someone with no games sits at the default 1500, so keep them off the ranking until they play.
+  const ranked = rows.filter((r) => r.games_played > 0);
+  const unplayed = rows.filter((r) => r.games_played === 0);
+
+  renderSnapshots(ranked);
+
+  document.getElementById('standings-subtitle').textContent = rows.length
+    ? `${ranked.length} ranked ${ranked.length === 1 ? 'player' : 'players'}, ordered by Glicko-2 rating`
+    : '';
+
+  const scroll = document.getElementById('standings-scroll');
+  if (!rows.length) {
+    scroll.hidden = true;
+    showNote(`No one&rsquo;s on the board yet. <a href="players.html">Add players &rarr;</a>`);
+    return;
+  }
+
+  document.getElementById('sheet-note').hidden = true;
+  scroll.hidden = false;
+
+  document.getElementById('ranked-body').innerHTML = ranked
+    .map((p, i) => rowMarkup(p, i, i + 1))
+    .join('');
+
+  document.getElementById('unplayed-body').innerHTML = unplayed.length
+    ? `<tr class="spacer" aria-hidden="true"><td colspan="${COLUMNS}"></td></tr>
+       <tr class="group-label"><th scope="rowgroup" colspan="${COLUMNS}"><span class="cell ruled">Haven&rsquo;t played yet</span></th></tr>` +
+      unplayed.map((p, i) => rowMarkup(p, ranked.length + i + 1, null)).join('')
+    : '';
+}
+
+document.addEventListener('DOMContentLoaded', loadStandings);
 </script>
 </body>
 </html>

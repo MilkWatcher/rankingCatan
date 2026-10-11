@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player · Ranking Catan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Nanum+Pen+Script&family=Reenie+Beanie&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="sound.js" defer></script>
+<script src="common.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to profile</a>
+
+<header id="site-header" class="site-header" data-active="players"></header>
+
+<main id="main" class="page-shell">
+  <p class="roster-empty" id="profile-status" role="status">Finding their scores&hellip;</p>
+
+  <section class="profile-head" id="profile-head" hidden>
+    <div class="profile-photo" id="profile-photo"></div>
+    <div class="index-card">
+      <section class="sheet" aria-labelledby="profile-name">
+        <h1 class="sheet__title ruled ruled--double" id="profile-name"></h1>
+        <dl class="facts" id="profile-facts"></dl>
+      </section>
+    </div>
+  </section>
+
+  <section id="games-section" aria-labelledby="games-heading" hidden>
+    <h2 class="table-heading feed-heading" id="games-heading">Games</h2>
+    <p class="roster-empty" id="feed-empty" hidden>No games yet.</p>
+    <ol class="feed" id="feed"></ol>
+  </section>
+</main>
+
+<script>
+const RANK_CIRCLE = '<svg class="rank-circle" viewBox="0 0 44 32" preserveAspectRatio="none" aria-hidden="true"><path d="M31 5 C 22 0, 7 3, 4 13 C 1 24, 17 31, 30 28 C 42 25, 44 12, 35 6 C 31 3.5, 26 3, 21 4.5"/></svg>';
+
+let viewer = null;
+
+function fact(label, valueHtml) {
+  return `<div class="fact"><dt class="ruled ruled--print">${label}</dt><dd class="ruled">${valueHtml}</dd></div>`;
+}
+
+// SQLite stores UTC as "YYYY-MM-DD HH:MM:SS"
+function formatDate(sqlTime) {
+  const date = new Date(sqlTime.replace(' ', 'T') + 'Z');
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function canChangePhoto(player) {
+  return Boolean(viewer) && (player.id === viewer.id || player.isGuest);
+}
+
+function renderHead(player) {
+  document.title = `${player.username} · Ranking Catan`;
+  document.getElementById('profile-name').textContent = player.username;
+
+  const photo = document.getElementById('profile-photo');
+  photo.innerHTML = instaxMarkup(player, { caption: player.username, meta: player.pronouns || '' })
+    + (player.isGuest ? '<span class="guest-tag">Guest</span>' : '')
+    + (canChangePhoto(player)
+      ? `<button type="button" class="tag-button" id="change-photo">${player.profile_picture_url ? 'Change photo' : 'Add photo'}</button>
+         <input type="file" accept="image/*" class="visually-hidden" id="photo-input" tabindex="-1" aria-hidden="true">
+         <p class="roster-status" id="photo-status" role="status"></p>`
+      : '');
+  developPhotos(photo);
+
+  const played = player.games_played > 0;
+  const facts = [];
+  if (player.pronouns) facts.push(fact('Pronouns', escapeHtml(player.pronouns)));
+  facts.push(fact('Rating', played
+    ? `${Math.round(player.rating)} <span class="soft">&plusmn;${Math.round(player.rating_deviation)}</span>`
+    : '<span class="soft">not ranked yet</span>'));
+  facts.push(fact('Record', `${player.games_played} ${player.games_played === 1 ? 'game' : 'games'}, ${player.wins} ${player.wins === 1 ? 'win' : 'wins'}`
+    + (played ? ` <span class="soft">(${Math.round(player.winRate * 100)}%)</span>` : '')));
+  if (played) facts.push(fact('Avg VP', player.averageVp.toFixed(1)));
+  facts.push(fact('Awards', `Army ${player.largest_army_wins} &middot; Road ${player.longest_road_wins}`));
+  document.getElementById('profile-facts').innerHTML = facts.join('');
+
+  document.getElementById('change-photo')?.addEventListener('click', () => {
+    document.getElementById('photo-input').click();
+  });
+  document.getElementById('photo-input')?.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const status = document.getElementById('photo-status');
+    sfx.shutter();
+    setMessage(status, 'Developing…');
+    try {
+      await uploadPlayerPhoto(player.id, file);
+      await loadProfile();
+      document.getElementById('change-photo')?.focus();
+    } catch (err) {
+      setMessage(status, err.message, true);
+    }
+  });
+}
+
+function postMarkup(game, index) {
+  const players = game.table.length;
+  const place = ordinal(game.placement);
+  const titleId = `post-${game.id}`;
+
+  const facts = [fact('Final VP', `${game.final_vp} <span class="soft">/ ${game.ptw}</span>`)];
+
+  if (game.rating_before != null && game.rating_after != null) {
+    const before = Math.round(game.rating_before);
+    const after = Math.round(game.rating_after);
+    const delta = after - before;
+    const sign = delta > 0 ? '+' : delta < 0 ? '&minus;' : '&plusmn;';
+    facts.push(fact('Rating', `${before} &rarr; ${after} <span class="soft${delta < 0 ? ' delta-down' : ''}">(${sign}${Math.abs(delta)})</span>`));
+  }
+
+  const awards = [game.largest_army && 'Largest Army', game.longest_road && 'Longest Road'].filter(Boolean);
+  facts.push(fact('Awards', awards.length ? awards.join(', ') : '<span class="soft">none</span>'));
+  facts.push(fact('Board', `difficulty ${game.board_difficulty} <span class="soft">of 5</span>`));
+  if (game.description) facts.push(fact('Notes', escapeHtml(game.description)));
+  facts.push(fact('Table', game.table
+    .map((p) => `<a class="player-link" href="${profileUrl(p.playerId)}">${escapeHtml(p.username)}</a> <span class="soft">${p.final_vp}</span>`)
+    .join(' &middot; ')));
+
+  const photo = game.board_photo_url
+    ? `<a href="${escapeHtml(game.board_photo_url)}" target="_blank" rel="noopener" aria-label="Open the board photo from game ${game.id} full size">
+         <img src="${escapeHtml(game.board_photo_url)}" alt="The board at the end of game ${game.id}" loading="lazy" decoding="async">
+       </a>`
+    : '<div class="post__no-photo">No board photo</div>';
+
+  return `
+    <li style="--i:${index}">
+      <article class="post" aria-labelledby="${titleId}">
+        <div class="post__stats">
+          <p class="post__meta ruled ruled--print" id="${titleId}">Game #${game.id} &middot; ${formatDate(game.created_at)}</p>
+          <p class="post__place ruled ruled--double">
+            <span class="place-mark">${place}${game.placement === 1 ? RANK_CIRCLE : ''}</span>
+            <span class="of">of ${players}</span>
+          </p>
+          <dl class="facts">${facts.join('')}</dl>
+        </div>
+        <figure class="post__photo">${photo}</figure>
+      </article>
+    </li>`;
+}
+
+async function loadProfile() {
+  const status = document.getElementById('profile-status');
+  let id = new URLSearchParams(location.search).get('id');
+
+  if (id === 'me') {
+    if (!viewer) {
+      location.replace(signInUrl());
+      return;
+    }
+    id = viewer.id;
+  }
+
+  let player;
+  let games;
+  try {
+    [player, games] = await Promise.all([
+      api(`/api/players/${encodeURIComponent(id)}`),
+      api(`/api/players/${encodeURIComponent(id)}/games`),
+    ]);
+  } catch (err) {
+    status.textContent = /not found/i.test(err.message)
+      ? "There's no player here. They may have been removed."
+      : err.message;
+    return;
+  }
+
+  status.hidden = true;
+  document.getElementById('profile-head').hidden = false;
+  document.getElementById('games-section').hidden = false;
+  renderHead(player);
+
+  document.getElementById('feed-empty').hidden = games.length > 0;
+  document.getElementById('feed').innerHTML = games.map(postMarkup).join('');
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  viewer = await currentUser();
+  loadProfile();
+});
+</script>
+</body>
+</html>

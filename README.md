@@ -1,6 +1,8 @@
 # Ranking Catan
 
-A leaderboard and rating system for Catan game nights, using the [Glicko-2](https://en.wikipedia.org/wiki/Glicko_rating_system) rating algorithm to rank players across multiple games.
+A leaderboard and rating system for Catan* game nights with my friends, using the [Glicko-2](https://en.wikipedia.org/wiki/Glicko_rating_system) rating algorithm to rank players across multiple games.
+
+*Note: The Catan is being played with house rules, and may not follow the standard regulations of Catan.
 
 ## Features
 
@@ -34,14 +36,14 @@ The database file is created automatically at `backend/data/rankingcatan.sqlite`
 
 ## API
 
-| Method | Endpoint             | Description                          |
-|--------|----------------------|---------------------------------------|
-| POST   | `/api/players`        | Create a player                      |
-| GET    | `/api/players`        | List all players                     |
-| GET    | `/api/players/:id`     | Get a player's profile and stats     |
-| POST   | `/api/games`           | Log a game and update ratings        |
-| GET    | `/api/games`           | List all games with results          |
-| GET    | `/api/leaderboard`     | Get players ranked by rating         |
+| Method | Endpoint             | Description                      |
+| ------ | -------------------- | -------------------------------- |
+| POST   | `/api/players`     | Create a player                  |
+| GET    | `/api/players`     | List all players                 |
+| GET    | `/api/players/:id` | Get a player's profile and stats |
+| POST   | `/api/games`       | Log a game and update ratings    |
+| GET    | `/api/games`       | List all games with results      |
+| GET    | `/api/leaderboard` | Get players ranked by rating     |
 
 ## Status
 
