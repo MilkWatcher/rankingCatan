@@ -90,7 +90,7 @@ async function openDocument() {
     pdf = await pdfjsLib.getDocument(PDF_URL).promise;
   } catch (err) {
     meta.textContent = err.name === 'MissingPDFException'
-      ? 'The design document is missing from the project folder.'
+      ? "The server couldn't find the design document. If the code was just updated, restart the server."
       : "Couldn't open the design document.";
     return;
   }
