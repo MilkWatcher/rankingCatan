@@ -179,7 +179,7 @@ async function resizeImage(file, { maxEdge = 1600, quality = 0.8 } = {}) {
 
 async function uploadPlayerPhoto(playerId, file) {
   const dataUrl = await fileToInstaxJpeg(file);
-  return postJson(`/api/players/${playerId}/photo`, { dataUrl });
+  return postJson(`api/players/${playerId}/photo`, { dataUrl });
 }
 
 // ---------- Account ----------
@@ -189,7 +189,7 @@ let userPromise = null;
 // The signed-in player ({ id, username }) or null. Cached for the page's lifetime.
 function currentUser() {
   if (!userPromise) {
-    userPromise = api('/api/auth/me').then((d) => d.user).catch(() => null);
+    userPromise = api('api/auth/me').then((d) => d.user).catch(() => null);
   }
   return userPromise;
 }
@@ -229,7 +229,7 @@ function renderAccount(slot, user) {
       <a href="${profileUrl(user.id)}" class="account__name">${escapeHtml(user.username)}</a>
       <button type="button" class="account__action" id="sign-out">Sign out</button>`;
     slot.querySelector('#sign-out').addEventListener('click', async () => {
-      await postJson('/api/auth/logout', {}).catch(() => {});
+      await postJson('api/auth/logout', {}).catch(() => {});
       location.href = 'index.html';
     });
   } else {

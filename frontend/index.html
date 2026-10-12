@@ -127,7 +127,7 @@ async function loadStandings() {
 
   let rows;
   try {
-    rows = await api('/api/leaderboard');
+    rows = await api('api/leaderboard');
   } catch (err) {
     showNote(
       `${escapeHtml(err.message)}

@@ -161,8 +161,8 @@ async function loadProfile() {
   let games;
   try {
     [player, games] = await Promise.all([
-      api(`/api/players/${encodeURIComponent(id)}`),
-      api(`/api/players/${encodeURIComponent(id)}/games`),
+      api(`api/players/${encodeURIComponent(id)}`),
+      api(`api/players/${encodeURIComponent(id)}/games`),
     ]);
   } catch (err) {
     status.textContent = /not found/i.test(err.message)

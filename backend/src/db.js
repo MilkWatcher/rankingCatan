@@ -2,7 +2,9 @@ const initSqlJs = require('sql.js');
 const fs = require('fs');
 const path = require('path');
 
-const DB_PATH = path.join(__dirname, '..', 'data', 'rankingcatan.sqlite');
+// DATA_DIR points at persistent storage in production (a Fly volume); locally it's backend/data
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
+const DB_PATH = path.join(DATA_DIR, 'rankingcatan.sqlite');
 
 let SQL = null;
 let db = null;
@@ -84,6 +86,10 @@ async function init() {
   addColumnIfMissing('games', 'logged_by', 'INTEGER');
   addColumnIfMissing('game_results', 'rating_before', 'REAL');
   addColumnIfMissing('game_results', 'rating_after', 'REAL');
+
+  // Photo addresses are stored relative ("uploads/..."), so the site works under any base path
+  db.run("UPDATE players SET profile_picture_url = substr(profile_picture_url, 2) WHERE profile_picture_url LIKE '/uploads/%'");
+  db.run("UPDATE games SET board_photo_url = substr(board_photo_url, 2) WHERE board_photo_url LIKE '/uploads/%'");
 
   save();
 }

@@ -6,18 +6,32 @@ const db = require('./db');
 const auth = require('./auth');
 const { updateGameRatings } = require('./glicko');
 
-const UPLOADS_DIR = path.join(__dirname, '..', 'uploads');
+// The site can live under a sub-path, e.g. BASE_PATH=/rankingcatan for sojumilk.ie/rankingcatan.
+// Empty (the default) serves it from the root, as in local development.
+const BASE_PATH = (process.env.BASE_PATH || '').replace(/\/+$/, '');
+
+const UPLOADS_DIR = process.env.DATA_DIR
+  ? path.join(process.env.DATA_DIR, 'uploads')
+  : path.join(__dirname, '..', 'uploads');
 const PLAYER_PHOTOS_DIR = path.join(UPLOADS_DIR, 'players');
 const GAME_PHOTOS_DIR = path.join(UPLOADS_DIR, 'games');
 // The design document lives in the project root; the Documentation page renders it
 const DESIGN_DOC_PATH = path.join(__dirname, '..', '..', 'Ranking Catan v1.5 - Software Design Document - ___-1.pdf');
 
-const app = express();
+const server = express();
+// Behind Fly's proxy (and Cloudflare), so req.secure reflects the visitor's https connection
+server.set('trust proxy', true);
+
+// Every route below is mounted at BASE_PATH
+const app = express.Router();
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.join(__dirname, '..', '..', 'frontend')));
 app.use('/uploads', express.static(UPLOADS_DIR));
 app.use(auth.attachUser);
+
+// Used by Fly's health check
+app.get('/healthz', (req, res) => res.json({ ok: true }));
 
 app.get('/docs/design-document.pdf', (req, res) => {
   res.sendFile(DESIGN_DOC_PATH, (err) => {
@@ -170,11 +184,11 @@ app.post('/api/players/:id/photo', auth.requireAuth, (req, res) => {
 
   // Remove the previous photo, but only if it lives in our uploads folder
   const old = player.profile_picture_url;
-  if (old && old.startsWith('/uploads/players/')) {
+  if (old && old.startsWith('uploads/players/')) {
     fs.rm(path.join(PLAYER_PHOTOS_DIR, path.basename(old)), { force: true }, () => {});
   }
 
-  const url = `/uploads/players/${fileName}`;
+  const url = `uploads/players/${fileName}`;
   db.run('UPDATE players SET profile_picture_url = ? WHERE id = ?', [url, player.id]);
   res.json({ playerId: player.id, profilePictureUrl: url });
 });
@@ -268,7 +282,7 @@ app.post('/api/games', auth.requireAuth, (req, res) => {
 
   fs.mkdirSync(GAME_PHOTOS_DIR, { recursive: true });
   fs.writeFileSync(path.join(GAME_PHOTOS_DIR, `${gameId}.jpg`), photo);
-  db.run('UPDATE games SET board_photo_url = ? WHERE id = ?', [`/uploads/games/${gameId}.jpg`, gameId]);
+  db.run('UPDATE games SET board_photo_url = ? WHERE id = ?', [`uploads/games/${gameId}.jpg`, gameId]);
 
   const glickoInput = sorted.map((r) => ({
     playerId: r.playerId,
@@ -364,8 +378,20 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 
+if (BASE_PATH) {
+  // "/rankingcatan" without the slash would break the pages' relative links
+  server.use((req, res, next) => {
+    if (req.path === BASE_PATH || req.path === '/') {
+      const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+      return res.redirect(301, `${BASE_PATH}/${query}`);
+    }
+    next();
+  });
+}
+server.use(BASE_PATH || '/', app);
+
 db.init().then(() => {
-  app.listen(PORT, () => {
-    console.log(`Ranking Catan backend running on http://localhost:${PORT}`);
+  server.listen(PORT, () => {
+    console.log(`Ranking Catan running on http://localhost:${PORT}${BASE_PATH}/`);
   });
 });

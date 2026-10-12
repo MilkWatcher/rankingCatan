@@ -107,7 +107,7 @@ async function loadRoster() {
   const note = document.getElementById('roster-note');
   let players;
   try {
-    players = await api('/api/players');
+    players = await api('api/players');
   } catch (err) {
     note.textContent = err.message;
     note.hidden = false;
@@ -150,7 +150,7 @@ function setUpGuestForm() {
     setMessage(message, 'Writing it down…');
 
     try {
-      const player = await postJson('/api/players', {
+      const player = await postJson('api/players', {
         username,
         pronouns: document.getElementById('pronouns').value.trim(),
         colorName: playerForm.color(),

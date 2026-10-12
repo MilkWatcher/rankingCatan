@@ -164,14 +164,16 @@ a {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 28px;
+  justify-content: flex-end;
+  gap: 8px 24px;
 }
 
 .brand {
+  margin-right: auto;
   display: inline-flex;
   align-items: center;
   gap: 0.35em;
-  font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.4rem);
+  font-size: clamp(1.7rem, 1.2rem + 1.4vw, 2.15rem);
   line-height: 1;
   letter-spacing: 0.01em;
   color: var(--cream);
@@ -191,15 +193,16 @@ a {
   color: var(--wheat);
 }
 
+/* Brand pinned left; nav and account sit right, and stay right if they wrap */
 .site-nav {
-  margin-left: auto;
+  margin-left: 0;
 }
 
 .header-tools {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding-left: 20px;
+  gap: 14px;
+  padding-left: 16px;
   border-left: 1px solid rgba(240, 227, 200, 0.18);
 }
 
@@ -271,7 +274,7 @@ a {
 .site-nav ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 22px;
+  gap: 4px 18px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -281,7 +284,7 @@ a {
   display: inline-block;
   padding: 6px 2px 10px;
   font-family: var(--font-print-sc);
-  font-size: 1.12rem;
+  font-size: 1.05rem;
   letter-spacing: 0.04em;
   color: var(--cream-dim);
   text-decoration: none;

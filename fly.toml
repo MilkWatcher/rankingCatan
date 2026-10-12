@@ -1,0 +1,35 @@
+# Fly.io config. App names are global on Fly: if "rankingcatan" is taken, pick another
+# and use it here, in the commands in DEPLOY.md, and in cloudflare/worker.js.
+app = "rankingcatan"
+primary_region = "lhr"
+
+[env]
+  BASE_PATH = "/rankingcatan"
+  DATA_DIR = "/data"
+  PORT = "8080"
+
+# The database and uploaded photos live on this volume, so they survive deploys and restarts.
+# It belongs to one machine: keep the app at a single machine (fly deploy --ha=false).
+[[mounts]]
+  source = "rankingcatan_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Sleeps when nobody is using it and wakes on the next visit (a second or two)
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/rankingcatan/healthz"
+    timeout = "5s"
+
+[[vm]]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1

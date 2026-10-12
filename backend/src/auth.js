@@ -43,9 +43,12 @@ function parseCookies(header = '') {
   return cookies;
 }
 
+// Scoped to the app's base path so the cookie never reaches the rest of the domain
+const COOKIE_PATH = (process.env.BASE_PATH || '').replace(/\/+$/, '') || '/';
+
 function cookieAttributes(req, maxAgeSeconds) {
-  const secure = req.secure || req.headers['x-forwarded-proto'] === 'https';
-  return `Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure ? '; Secure' : ''}`;
+  // req.secure honours X-Forwarded-Proto because the server trusts its proxy
+  return `Path=${COOKIE_PATH}; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${req.secure ? '; Secure' : ''}`;
 }
 
 function startSession(req, res, playerId) {

@@ -138,7 +138,7 @@ document.getElementById('panel-signin').addEventListener('submit', async (e) => 
   submit.disabled = true;
   setMessage(message, 'Checking…');
   try {
-    const { user } = await postJson('/api/auth/login', { username: name.value.trim(), password: pass.value });
+    const { user } = await postJson('api/auth/login', { username: name.value.trim(), password: pass.value });
     location.href = nextUrl(profileUrl(user.id));
   } catch (err) {
     setMessage(message, err.message, true);
@@ -164,7 +164,7 @@ document.getElementById('panel-signup').addEventListener('submit', async (e) => 
   submit.disabled = true;
   setMessage(message, 'Writing you in…');
   try {
-    const { user, claimed } = await postJson('/api/auth/signup', {
+    const { user, claimed } = await postJson('api/auth/signup', {
       username: name.value.trim(),
       password: pass.value,
       pronouns: document.getElementById('su-pronouns').value.trim(),

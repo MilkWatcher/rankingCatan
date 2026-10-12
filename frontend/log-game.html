@@ -292,7 +292,7 @@ document.getElementById('log-game-form').addEventListener('submit', async (e) =>
   messageEl.textContent = 'Tallying…';
 
   try {
-    const data = await postJson('/api/games', payload);
+    const data = await postJson('api/games', payload);
     const played = payload.results.some((r) => r.playerId === viewer.id);
     e.target.reset();
     resetRows();
@@ -321,7 +321,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('log-game-form').hidden = false;
   renderDifficulty();
   try {
-    allPlayers = await api('/api/players');
+    allPlayers = await api('api/players');
   } catch (err) {
     showErrors([{ text: err.message }]);
   }
