@@ -58,6 +58,121 @@
       </div>
     </article>
   </div>
+
+  <!-- Opened from "Glicko-2" in the subtitle; the browser handles Esc and click-outside -->
+  <div class="explainer" id="glicko-card" popover role="dialog" aria-labelledby="glicko-title">
+    <div class="explainer__head">
+      <h2 id="glicko-title">How the rating works</h2>
+      <button type="button" class="explainer__close" popovertarget="glicko-card" popovertargetaction="hide" aria-label="Close">&times;</button>
+    </div>
+    <div class="explainer__tabs" role="tablist" aria-label="Explanation">
+      <button type="button" role="tab" id="ex-tab-words" aria-controls="ex-words" aria-selected="true">In words</button>
+      <button type="button" role="tab" id="ex-tab-maths" aria-controls="ex-maths" aria-selected="false" tabindex="-1">The formula</button>
+    </div>
+
+    <div id="ex-words" role="tabpanel" aria-labelledby="ex-tab-words">
+    <p class="explainer__lede">Glicko-2 is a rating system first made for chess. Here it's adapted to a Catan table.</p>
+    <ol class="explainer__points">
+      <li>
+        <strong>Everyone starts at 1500.</strong>
+        The &plusmn; beside a rating is how sure the system is. New players start at &plusmn;350, so their
+        rating moves quickly at first, and the &plusmn; shrinks as they play.
+      </li>
+      <li>
+        <strong>Every game is a set of head-to-heads.</strong>
+        At a table of four, you're compared with each of the other three players.
+      </li>
+      <li>
+        <strong>The margin counts.</strong>
+        Each head-to-head is scored by the VP gap against the points to win. Winning 10&ndash;9 is a
+        narrow edge, 10&ndash;4 is a clear win, and finishing level is a draw.
+      </li>
+      <li>
+        <strong>Who you beat counts.</strong>
+        Beating someone rated above you earns more than beating someone below you, and losing to a
+        lower-rated player costs more.
+      </li>
+      <li>
+        <strong>Big tables are balanced.</strong>
+        In a five- or six-player game each opponent counts for a little less, so one game can't swing
+        a rating wildly. It still tells the system more, so the &plusmn; shrinks faster.
+      </li>
+    </ol>
+    </div>
+
+    <!-- The same steps as backend/src/glicko.js. Colours stay with one meaning across every formula. -->
+    <div id="ex-maths" role="tabpanel" aria-labelledby="ex-tab-maths" hidden>
+      <p class="explainer__lede">
+        Glicko-2 works on its own scale: <span class="c-rating">&mu;</span> = (rating &minus; 1500) &divide; 173.7
+        and <span class="c-trust">&phi;</span> = &plusmn; &divide; 173.7. Each game runs these steps for every player.
+      </p>
+
+      <section class="f-step">
+        <h3>1. Score each head-to-head</h3>
+        <div class="formula" role="img" aria-label="s equals 0.5 plus 0.5 times the VP gap divided by points to win, kept between 0 and 1">
+          <span class="ft c-score"><var>s</var><small>your result</small></span>
+          <span class="fo">= 0.5 + 0.5 &times;</span>
+          <span class="ft c-game"><var>(VP<sub>you</sub> &minus; VP<sub>them</sub>)</var><small>VP gap</small></span>
+          <span class="fo">&divide;</span>
+          <span class="ft c-game"><var>PTW</var><small>points to win</small></span>
+        </div>
+        <p class="f-eg">Kept between 0 (crushed) and 1 (crushing). You beat Jonah 10&ndash;8 in a 10-point game:
+          <span class="c-score">s</span> = 0.5 + 0.5 &times; <span class="c-game">2</span> &divide; <span class="c-game">10</span> = <span class="c-score">0.6</span>.</p>
+      </section>
+
+      <section class="f-step">
+        <h3>2. Work out what the ratings expected</h3>
+        <div class="formula" role="img" aria-label="E equals 1 divided by 1 plus exp of minus g times the rating gap">
+          <span class="ft c-expected"><var>E</var><small>expected</small></span>
+          <span class="fo">= 1 &divide; (1 + exp(&minus;</span>
+          <span class="ft c-trust"><var>g</var><small>trust</small></span>
+          <span class="fo">&times;</span>
+          <span class="ft c-rating"><var>(&mu;<sub>you</sub> &minus; &mu;<sub>them</sub>)</var><small>rating gap</small></span>
+          <span class="fo">))</span>
+        </div>
+        <p class="f-eg"><span class="c-trust">g</span> is lower when their &plusmn; is big, so a newcomer's rating counts for less.
+          You're 1600, Jonah's 1500, both &plusmn;80: <span class="c-expected">E</span> &asymp; <span class="c-expected">0.64</span>.</p>
+      </section>
+
+      <section class="f-step">
+        <h3>3. Move the rating by the surprise</h3>
+        <div class="formula" role="img" aria-label="new mu equals mu plus step size times the sum, over every opponent, of g times s minus E">
+          <span class="ft c-rating"><var>&mu;&prime;</var><small>new rating</small></span>
+          <span class="fo">=</span>
+          <span class="ft c-rating"><var>&mu;</var><small>old rating</small></span>
+          <span class="fo">+</span>
+          <span class="ft c-trust"><var>&phi;&prime;&sup2;</var><small>step size</small></span>
+          <span class="fo">&times;</span>
+          <span class="ft c-table"><var>&Sigma;</var><small>all opponents</small></span>
+          <span class="ft c-trust"><var>g</var><small>trust</small></span>
+          <span class="fo">&times;</span>
+          <span class="ft c-table"><var>(<span class="c-score">s</span> &minus; <span class="c-expected">E</span>)</var><small>surprise</small></span>
+        </div>
+        <p class="f-eg">The step is bigger while your <span class="c-trust">&plusmn;</span> is big. <span class="c-score">0.6</span> &minus; <span class="c-expected">0.64</span> = &minus;0.04:
+          you won, but by less than your rating predicted, so this pairing nudges you down a touch. Everyone else at the table adds their own term.</p>
+      </section>
+
+      <section class="f-step">
+        <h3>4. Shrink the &plusmn;</h3>
+        <div class="formula" role="img" aria-label="new phi equals 1 divided by the square root of 1 over phi star squared plus K times one half times the information from this game">
+          <span class="ft c-trust"><var>&phi;&prime;</var><small>new &plusmn;</small></span>
+          <span class="fo">= 1 &divide; &radic;(1 &divide;</span>
+          <span class="ft c-trust"><var>&phi;*&sup2;</var><small>old &plusmn;</small></span>
+          <span class="fo">+</span>
+          <span class="ft c-table"><var>K</var><small>table size</small></span>
+          <span class="fo">&times; &frac12; &times;</span>
+          <span class="ft c-expected"><var>&Sigma; g&sup2;E(1&minus;E)</var><small>game&rsquo;s info</small></span>
+          <span class="fo">)</span>
+        </div>
+        <p class="f-eg">The old <span class="c-trust">&plusmn;</span> is first nudged up by volatility (how erratic your results are). <span class="c-table">K</span> is 0.67 for 3 players, 1 for 4, 1.33 for 5 and 1.67 for 6.
+          Every game adds information, so the &plusmn; mostly shrinks; volatility stops it settling at zero.</p>
+      </section>
+    </div>
+    <p class="explainer__note">
+      Only final VP feeds the rating. Largest Army and Longest Road count through the 2&nbsp;VP they're
+      worth, and board difficulty is kept for the record.
+    </p>
+  </div>
 </main>
 
 <script>
@@ -144,8 +259,9 @@ async function loadStandings() {
 
   renderSnapshots(ranked);
 
-  document.getElementById('standings-subtitle').textContent = rows.length
-    ? `${ranked.length} ranked ${ranked.length === 1 ? 'player' : 'players'}, ordered by Glicko-2 rating`
+  document.getElementById('standings-subtitle').innerHTML = rows.length
+    ? `${ranked.length} ranked ${ranked.length === 1 ? 'player' : 'players'}, ordered by
+       <button type="button" class="term" popovertarget="glicko-card" aria-haspopup="dialog">Glicko-2</button> rating`
     : '';
 
   const scroll = document.getElementById('standings-scroll');
@@ -168,6 +284,80 @@ async function loadStandings() {
       unplayed.map((p, i) => rowMarkup(p, ranked.length + i + 1, null)).join('')
     : '';
 }
+
+// ---------- Glicko-2 explainer card ----------
+
+const glickoCard = document.getElementById('glicko-card');
+
+// Sits just under the "Glicko-2" link (or above it near the bottom of the screen); centred on phones
+function placeGlickoCard(opening = false) {
+  if (!glickoCard.matches(':popover-open')) return;
+  const term = document.querySelector('.term');
+  const margin = 16;
+  const gap = 10;
+  glickoCard.style.maxHeight = '';
+  const width = glickoCard.offsetWidth;
+  const height = glickoCard.offsetHeight;
+  let left = (window.innerWidth - width) / 2;
+  let top = Math.max(margin, (window.innerHeight - height) / 2);
+
+  if (term && window.innerWidth >= 560) {
+    const r = term.getBoundingClientRect();
+    left = Math.min(Math.max(margin, r.left + r.width / 2 - width / 2), window.innerWidth - width - margin);
+    // Below if it fits, else above, else whichever side has more room (scrolling inside); never over the term
+    const below = window.innerHeight - r.bottom - gap - margin;
+    const above = r.top - gap - margin;
+    // Fits on neither side: bring the term near the top of the screen and open below it
+    if (opening && height > below && height > above && height <= window.innerHeight - 140) {
+      window.scrollBy({ top: r.top - 90, behavior: 'instant' });
+      placeGlickoCard();
+      return;
+    }
+    if (height <= below || (height > above && below >= above)) {
+      top = r.bottom + gap;
+      if (height > below) glickoCard.style.maxHeight = `${below}px`;
+    } else {
+      const fitted = Math.min(height, above);
+      top = r.top - gap - fitted;
+      if (height > above) glickoCard.style.maxHeight = `${above}px`;
+    }
+  }
+  glickoCard.style.left = `${Math.round(left)}px`;
+  glickoCard.style.top = `${Math.round(top)}px`;
+}
+
+// "In words" / "The formula" tabs (arrow keys move between them)
+const explainerTabs = [...glickoCard.querySelectorAll('[role="tab"]')];
+
+function selectExplainerTab(tab, focus = false) {
+  for (const t of explainerTabs) {
+    const selected = t === tab;
+    t.setAttribute('aria-selected', String(selected));
+    t.tabIndex = selected ? 0 : -1;
+    document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+  }
+  if (focus) tab.focus();
+  placeGlickoCard(); // the card's height changes
+}
+
+explainerTabs.forEach((tab, i) => {
+  tab.addEventListener('click', () => selectExplainerTab(tab));
+  tab.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    selectExplainerTab(explainerTabs[(i + 1) % explainerTabs.length], true);
+  });
+});
+
+glickoCard.addEventListener('toggle', (e) => {
+  document.querySelector('.term')?.setAttribute('aria-expanded', String(e.newState === 'open'));
+  if (e.newState === 'open') {
+    placeGlickoCard(true);
+    window.sfx?.pencil();
+  }
+});
+window.addEventListener('scroll', () => placeGlickoCard(), { passive: true });
+window.addEventListener('resize', () => placeGlickoCard());
 
 document.addEventListener('DOMContentLoaded', loadStandings);
 </script>

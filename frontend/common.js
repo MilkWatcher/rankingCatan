@@ -431,10 +431,99 @@ function bindPlayerForm(form, { nameInput, photoInput, clearButton, preview, onE
   };
 }
 
+// ---------- Text cursor for pencil fields ----------
+
+// The browser's text cursor spans the whole line box, so it cuts through the field's writing line.
+// The pencil fields hide it and draw a slim bar instead, from cap height down to the baseline,
+// so it stays inside the field and above the line.
+function setUpTextCaret() {
+  const caret = document.createElement('span');
+  caret.className = 'text-caret';
+  caret.setAttribute('aria-hidden', 'true');
+  caret.hidden = true;
+  document.body.append(caret);
+  document.documentElement.classList.add('has-text-caret');
+
+  const measure = document.createElement('canvas').getContext('2d');
+  const isField = (el) => el instanceof HTMLInputElement && el.classList.contains('pencil-input')
+    && ['text', 'password', 'number', 'search', 'email'].includes(el.type);
+  let active = null;
+  let frame = 0;
+
+  function place() {
+    frame = 0;
+    if (!active || document.activeElement !== active) {
+      caret.hidden = true;
+      return;
+    }
+    const value = active.type === 'password' ? '•'.repeat(active.value.length) : active.value;
+    let start = active.selectionStart;
+    let end = active.selectionEnd;
+    if (start == null) start = end = value.length; // number fields don't expose the cursor position
+    if (start !== end) {
+      caret.hidden = true; // a highlighted selection shows instead
+      return;
+    }
+
+    const cs = getComputedStyle(active);
+    const fontSize = parseFloat(cs.fontSize);
+    measure.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const metrics = measure.measureText('x');
+    const rect = active.getBoundingClientRect();
+    const left = parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth);
+    const right = parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth);
+    const contentWidth = rect.width - left - right;
+
+    let x = measure.measureText(value.slice(0, start)).width;
+    if (cs.textAlign === 'center') x += (contentWidth - measure.measureText(value).width) / 2;
+    x += rect.left + left - active.scrollLeft;
+
+    // Inputs centre their text line, so the baseline sits half the ascent-descent gap below centre
+    const baseline = rect.top + rect.height / 2
+      + (metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2;
+    const width = 2;
+    const height = 0.66 * fontSize; // cap height plus a little, ending on the baseline
+    x += 1; // a hair after the last letter
+
+    if (x < rect.left || x + width > rect.right + 2) {
+      caret.hidden = true;
+      return;
+    }
+    caret.hidden = false;
+    caret.style.width = `${width}px`;
+    caret.style.height = `${height}px`;
+    caret.style.transform = `translate(${x + window.scrollX}px, ${baseline - height + window.scrollY}px)`;
+    // Restart the blink so the cursor is solid while typing
+    caret.classList.remove('is-blinking');
+    void caret.offsetWidth;
+    caret.classList.add('is-blinking');
+  }
+
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(place);
+  };
+
+  document.addEventListener('focusin', (e) => {
+    active = isField(e.target) ? e.target : null;
+    schedule();
+  });
+  document.addEventListener('focusout', () => {
+    active = null;
+    schedule();
+  });
+  for (const type of ['selectionchange', 'input', 'keydown', 'keyup', 'pointerup']) {
+    document.addEventListener(type, schedule);
+  }
+  window.addEventListener('scroll', schedule, true);
+  window.addEventListener('resize', schedule);
+  document.fonts?.ready.then(schedule);
+}
+
 // ---------- Boot ----------
 
 document.addEventListener('DOMContentLoaded', () => {
   mountHeader();
+  setUpTextCaret();
   paintTable();
   document.fonts?.ready.then(paintTable);
   let resizeTimer;

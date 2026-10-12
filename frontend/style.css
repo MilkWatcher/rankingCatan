@@ -556,7 +556,8 @@ a.ruled {
   width: var(--w);
   aspect-ratio: 54 / 86;
   margin: 0;
-  padding: 12% 7.4% 0;
+  /* Instax mini borders, from the card's own width (% padding would follow the parent's width) */
+  padding: calc(var(--w) * 0.12) calc(var(--w) * 0.074) 0;
   display: flex;
   flex-direction: column;
   border-radius: 4px;
@@ -838,6 +839,29 @@ a.ruled {
 
 .pencil-input::placeholder {
   color: rgba(87, 83, 94, 0.5);
+}
+
+/* common.js draws a slim cursor that ends on the baseline, above the field's writing line */
+.has-text-caret .pencil-input {
+  caret-color: transparent;
+}
+
+.text-caret {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  border-radius: 1px;
+  background: rgba(44, 42, 51, 0.82);
+  pointer-events: none;
+}
+
+.text-caret.is-blinking {
+  animation: caret-blink 1.06s steps(1) infinite;
+}
+
+@keyframes caret-blink {
+  50% { opacity: 0; }
 }
 
 /* A fill-in field: a pale box resting on a darker printed line, so it reads as "write here".
@@ -1641,6 +1665,233 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
   color: var(--graphite-soft);
 }
 
+/* ---------- Explainer card (Glicko-2) ---------- */
+
+/* An inline term that opens a card: pencil dashes underneath, highlighter on hover */
+.term {
+  padding: 0 0.1em;
+  border: 0;
+  background:
+    linear-gradient(90deg, var(--graphite-soft) 60%, transparent 0) left bottom 0.12em / 6px 1.5px repeat-x;
+  font: inherit;
+  line-height: inherit;
+  color: var(--graphite);
+  cursor: var(--cursor-click);
+  transition: background-color 0.15s ease;
+}
+
+.term:hover,
+.term[aria-expanded="true"] {
+  background-color: var(--highlighter);
+  background-image: linear-gradient(var(--graphite), var(--graphite));
+  background-size: 100% 1.5px;
+  background-repeat: no-repeat;
+}
+
+.term:focus-visible {
+  outline: 2px dashed var(--graphite);
+  outline-offset: 2px;
+}
+
+/* A printed reference card, like the building-costs card in the box */
+.explainer {
+  position: fixed;
+  inset: auto;
+  width: min(600px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 18px 24px 16px;
+  border: 0;
+  border-radius: 4px;
+  background: url("assets/paper-grain.svg"), var(--card);
+  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.25), 0 26px 44px -14px rgba(0, 0, 0, 0.6);
+  color: var(--graphite);
+  font-family: var(--font-print);
+  font-size: 0.98rem;
+  line-height: 1.4;
+}
+
+.explainer:popover-open {
+  animation: card-in 0.18s ease-out;
+}
+
+.explainer::backdrop {
+  background: rgba(20, 12, 6, 0.25);
+}
+
+.explainer__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+  border-bottom: 2px solid rgba(198, 74, 64, 0.6);
+}
+
+.explainer__head h2 {
+  margin: 0;
+  font-family: var(--font-print-sc);
+  font-weight: 400;
+  font-size: 1.3rem;
+  letter-spacing: 0.04em;
+}
+
+.explainer__close {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-family: var(--font-pencil);
+  font-size: 1.9rem;
+  line-height: 1;
+  color: var(--graphite-soft);
+  cursor: var(--cursor-click);
+}
+
+.explainer__close:hover {
+  color: var(--ink-red);
+}
+
+.explainer__lede {
+  margin: 0 0 10px;
+  font-style: italic;
+  color: var(--graphite-soft);
+}
+
+.explainer__points {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding-left: 1.3rem;
+}
+
+.explainer__points strong {
+  font-family: var(--font-print-sc);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.explainer__points li::marker {
+  font-family: var(--font-print);
+  color: var(--graphite-soft);
+}
+
+.explainer__note {
+  margin: 12px 0 0;
+  padding-top: 9px;
+  border-top: 1px solid rgba(87, 83, 94, 0.25);
+  font-size: 0.92rem;
+  color: var(--graphite-soft);
+}
+
+.explainer__tabs {
+  display: flex;
+  gap: 18px;
+  margin: -4px 0 12px;
+}
+
+.explainer__tabs [role="tab"] {
+  padding: 2px 0 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-family: var(--font-print-sc);
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  color: var(--graphite-soft);
+  cursor: var(--cursor-click);
+}
+
+.explainer__tabs [role="tab"]:hover {
+  color: var(--graphite);
+}
+
+.explainer__tabs [role="tab"][aria-selected="true"] {
+  color: var(--graphite);
+  border-bottom-color: var(--graphite);
+}
+
+/* Formula colours: one meaning each, everywhere they appear (all >= 5.5:1 on the card) */
+.c-score { color: #2e6b34; }    /* your actual result */
+.c-expected { color: #6a4a8a; } /* what the ratings expected */
+.c-rating { color: #2f5c9a; }   /* ratings */
+.c-trust { color: #8a5a0c; }    /* uncertainty: the ± and trust */
+.c-game { color: #a8452a; }     /* the game's own numbers: VP and PTW */
+.c-table { color: var(--graphite-soft); }
+
+.f-step {
+  padding: 12px 0 2px;
+  border-top: 1px solid rgba(87, 83, 94, 0.18);
+}
+
+.f-step h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-print-sc);
+  font-weight: 400;
+  font-size: 0.98rem;
+  letter-spacing: 0.03em;
+  color: var(--graphite);
+}
+
+/* A formula: each labelled term is a column, symbol on top, coloured underline, label below */
+.formula {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 0.4em;
+  margin: 0 0 8px;
+  font-size: 1.28rem;
+  line-height: 1.25;
+}
+
+.ft {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ft > var {
+  padding: 0 2px 3px;
+  border-bottom: 2px solid currentColor;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.ft > var sub {
+  font-size: 0.6em;
+  font-style: normal;
+}
+
+.ft > small {
+  max-width: 8.5em;
+  margin-top: 4px;
+  font-family: var(--font-print-sc);
+  font-size: 0.66rem;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+.fo {
+  color: var(--graphite);
+  white-space: nowrap;
+}
+
+.f-eg {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+  color: var(--graphite-soft);
+}
+
+.f-eg span {
+  font-weight: 700;
+}
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+
 /* ---------- Documentation: the design document's pages laid on the table ---------- */
 
 .docs-bar {
@@ -1758,6 +2009,10 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .text-caret.is-blinking {
+    animation: none;
+  }
+
   *,
   *::before,
   *::after {
