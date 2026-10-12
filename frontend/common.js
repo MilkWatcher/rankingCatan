@@ -519,6 +519,38 @@ function setUpTextCaret() {
   document.fonts?.ready.then(schedule);
 }
 
+// ---------- Click sounds ----------
+
+const CLICKABLE = 'a[href], button, [role="tab"], label, summary, input[type="radio"], input[type="checkbox"]';
+// These already make their own sound (pencil circles and ticks, the mute toggle)
+const OWN_SOUND = '.tick, .circle-choice, .sound-toggle';
+let lastClickSound = 0;
+
+function playClickSound(e) {
+  if (!window.sfx || e.defaultPrevented) return;
+  const el = e.target.closest(CLICKABLE);
+  if (!el || el.disabled || el.closest(OWN_SOUND)) return;
+
+  // A click on a label also fires a click on its input; play once
+  const now = performance.now();
+  if (now - lastClickSound < 60) return;
+  lastClickSound = now;
+
+  if (el.matches('.stamp')) sfx.stamp();
+  else if (el.matches('[role="tab"], .term') || el.closest('.site-nav')) sfx.tab();
+  else if (el.closest('.swatch')) sfx.pencil();
+  else sfx.tap();
+
+  // Links to another page wait a moment so the sound isn't cut off by the navigation
+  const isPlainNavigation = el.matches('a[href]') && !el.target && !el.hasAttribute('download')
+    && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
+    && el.origin === location.origin && el.href.split('#')[0] !== location.href.split('#')[0];
+  if (isPlainNavigation && sfx.isEnabled()) {
+    e.preventDefault();
+    setTimeout(() => { location.href = el.href; }, 110);
+  }
+}
+
 // ---------- Boot ----------
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -531,8 +563,5 @@ document.addEventListener('DOMContentLoaded', () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(paintTable, 120);
   });
-  // Every rubber-stamp button thumps
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('.stamp:not(:disabled)')) window.sfx?.stamp();
-  });
+  document.addEventListener('click', playClickSound);
 });

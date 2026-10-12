@@ -289,43 +289,6 @@ async function loadStandings() {
 
 const glickoCard = document.getElementById('glicko-card');
 
-// Sits just under the "Glicko-2" link (or above it near the bottom of the screen); centred on phones
-function placeGlickoCard(opening = false) {
-  if (!glickoCard.matches(':popover-open')) return;
-  const term = document.querySelector('.term');
-  const margin = 16;
-  const gap = 10;
-  glickoCard.style.maxHeight = '';
-  const width = glickoCard.offsetWidth;
-  const height = glickoCard.offsetHeight;
-  let left = (window.innerWidth - width) / 2;
-  let top = Math.max(margin, (window.innerHeight - height) / 2);
-
-  if (term && window.innerWidth >= 560) {
-    const r = term.getBoundingClientRect();
-    left = Math.min(Math.max(margin, r.left + r.width / 2 - width / 2), window.innerWidth - width - margin);
-    // Below if it fits, else above, else whichever side has more room (scrolling inside); never over the term
-    const below = window.innerHeight - r.bottom - gap - margin;
-    const above = r.top - gap - margin;
-    // Fits on neither side: bring the term near the top of the screen and open below it
-    if (opening && height > below && height > above && height <= window.innerHeight - 140) {
-      window.scrollBy({ top: r.top - 90, behavior: 'instant' });
-      placeGlickoCard();
-      return;
-    }
-    if (height <= below || (height > above && below >= above)) {
-      top = r.bottom + gap;
-      if (height > below) glickoCard.style.maxHeight = `${below}px`;
-    } else {
-      const fitted = Math.min(height, above);
-      top = r.top - gap - fitted;
-      if (height > above) glickoCard.style.maxHeight = `${above}px`;
-    }
-  }
-  glickoCard.style.left = `${Math.round(left)}px`;
-  glickoCard.style.top = `${Math.round(top)}px`;
-}
-
 // "In words" / "The formula" tabs (arrow keys move between them)
 const explainerTabs = [...glickoCard.querySelectorAll('[role="tab"]')];
 
@@ -337,7 +300,6 @@ function selectExplainerTab(tab, focus = false) {
     document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
   }
   if (focus) tab.focus();
-  placeGlickoCard(); // the card's height changes
 }
 
 explainerTabs.forEach((tab, i) => {
@@ -345,19 +307,15 @@ explainerTabs.forEach((tab, i) => {
   tab.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
+    window.sfx?.tab();
     selectExplainerTab(explainerTabs[(i + 1) % explainerTabs.length], true);
   });
 });
 
+// The card is centred on screen by CSS; this only keeps the link's state in sync
 glickoCard.addEventListener('toggle', (e) => {
   document.querySelector('.term')?.setAttribute('aria-expanded', String(e.newState === 'open'));
-  if (e.newState === 'open') {
-    placeGlickoCard(true);
-    window.sfx?.pencil();
-  }
 });
-window.addEventListener('scroll', () => placeGlickoCard(), { passive: true });
-window.addEventListener('resize', () => placeGlickoCard());
 
 document.addEventListener('DOMContentLoaded', loadStandings);
 </script>

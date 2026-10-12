@@ -1558,8 +1558,11 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
   color: var(--graphite);
 }
 
+/* Smaller text inside a ruled line keeps a tight line-height, otherwise its baseline offset
+   makes the line box a couple of pixels taller than the rule and every row drifts down. */
 .fact .soft {
   font-size: 1.35rem;
+  line-height: 1;
   color: var(--graphite-soft);
 }
 
@@ -1614,6 +1617,7 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
 
 .post__place .of {
   font-size: 1.9rem;
+  line-height: 1;
   color: var(--graphite-soft);
 }
 
@@ -1695,12 +1699,14 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
 
 /* A printed reference card, like the building-costs card in the box */
 .explainer {
+  /* Centred on screen; scrolls inside if taller than the window */
   position: fixed;
-  inset: auto;
+  inset: 0;
   width: min(600px, calc(100vw - 32px));
+  height: fit-content;
   max-height: calc(100vh - 32px);
   overflow-y: auto;
-  margin: 0;
+  margin: auto;
   padding: 18px 24px 16px;
   border: 0;
   border-radius: 4px;
@@ -1906,6 +1912,17 @@ input[type="number"].pencil-input::-webkit-outer-spin-button {
 
 .docs-title {
   margin: 0;
+}
+
+.docs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+a.tag-button {
+  display: inline-block;
+  text-decoration: none;
 }
 
 .docs-meta {

@@ -15,8 +15,8 @@ const UPLOADS_DIR = process.env.DATA_DIR
   : path.join(__dirname, '..', 'uploads');
 const PLAYER_PHOTOS_DIR = path.join(UPLOADS_DIR, 'players');
 const GAME_PHOTOS_DIR = path.join(UPLOADS_DIR, 'games');
-// The design document lives in the project root; the Documentation page renders it
-const DESIGN_DOC_PATH = path.join(__dirname, '..', '..', 'Ranking Catan v1.5 - Software Design Document - ___-1.pdf');
+// The design document the Documentation page renders. To update it, replace this file.
+const DESIGN_DOC_PATH = path.join(__dirname, '..', '..', 'docs', 'design-document.pdf');
 
 const server = express();
 // Behind Fly's proxy (and Cloudflare), so req.secure reflects the visitor's https connection

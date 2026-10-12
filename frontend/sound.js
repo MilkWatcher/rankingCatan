@@ -107,6 +107,36 @@
     burst(c, t, { duration: 0.07, frequency: 650, type: 'lowpass', gain: 0.55 });
   }
 
+  // A light tap of a fingertip on card: for ordinary clicks
+  function tap() {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    burst(c, t, { duration: 0.018, frequency: 2400, q: 1.6, gain: 0.32 });
+    burst(c, t, { duration: 0.03, frequency: 420, type: 'lowpass', gain: 0.22 });
+  }
+
+  // A page sliding over paper: for switching tabs and pages
+  function tab() {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    const src = c.createBufferSource();
+    src.buffer = noise(c);
+    const filter = c.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 0.8;
+    filter.frequency.setValueAtTime(900, t);
+    filter.frequency.exponentialRampToValueAtTime(3800, t + 0.13);
+    const env = c.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(0.32, t + 0.04);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    src.connect(filter).connect(env).connect(master);
+    src.start(t, Math.random() * 0.5);
+    src.stop(t + 0.18);
+  }
+
   // Two dice rattling and settling: quick clatter, then slower, quieter bounces
   function dice() {
     const c = audio();
@@ -122,5 +152,5 @@
     }
   }
 
-  window.sfx = { shutter, pencil, stamp, dice, isEnabled, setEnabled };
+  window.sfx = { shutter, pencil, stamp, dice, tap, tab, isEnabled, setEnabled };
 })();

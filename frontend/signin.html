@@ -103,6 +103,7 @@ tabs.forEach((tab, i) => {
   tab.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
+    window.sfx?.tab();
     selectTab(tabs[(i + 1) % tabs.length], true);
   });
 });
